@@ -250,6 +250,7 @@ void Checked_coefficient_f();
 void Checked_panel_drag();
 void Checked_longueur_maillage();
 void Checked_type_maillage();
+void Checked_meshes_nb();
 void Checked_section_element();
 void Checked_volume_element();
 void Checked_masse_element();
