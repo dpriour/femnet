@@ -21,6 +21,16 @@ static MyProgram *global_me = NULL;
 /* Widget global pour le drawing area (pour queue_draw) */
 static GtkWidget *global_drawing_area = NULL;
 
+typedef struct {
+    GtkWidget *items[5];
+    int count;
+    gboolean updating;
+} ExclusiveCheckGroup;
+
+static ExclusiveCheckGroup mode_check_group = {{NULL}, 5, FALSE};
+static ExclusiveCheckGroup deletion_check_group = {{NULL}, 4, FALSE};
+static ExclusiveCheckGroup move_check_group = {{NULL}, 3, FALSE};
+
 /* =================================================================
  * FONCTIONS WRAPPER POUR LES CALLBACKS
  * ================================================================= */
@@ -169,6 +179,10 @@ static gboolean on_draw_event(GtkWidget *widget, cairo_t *cr, gpointer data)
 {
     MyProgram *me = (MyProgram *)data;
 
+    /* Synchroniser les dimensions de la surface utilisée par les conversions écran/monde. */
+    ((MyProgram *)data)->draw_area_width = gtk_widget_get_allocated_width(widget);
+    ((MyProgram *)data)->draw_area_height = gtk_widget_get_allocated_height(widget);
+
     /* Définir le contexte Cairo pour les fonctions de dessin */
     set_cairo_context(cr);
 
@@ -182,12 +196,19 @@ static gboolean on_draw_event(GtkWidget *widget, cairo_t *cr, gpointer data)
 static gboolean on_button_press(GtkWidget *widget, GdkEventButton *event, gpointer data)
 {
     MyProgram *me = (MyProgram *)data;
+    int mode_before_click = me->current_mode;
 
     /* Convertir les boutons GTK en format compatible libsx */
     int button = event->button;
 
     /* GTK utilise scroll events séparés, mais on garde cette structure */
     button_down(widget, button, (int)event->x, (int)event->y, me);
+
+    if (button == 1 && mode_before_click == MODE_PANEL && me->current_mode == 0 &&
+        mode_check_group.items[0] != NULL) {
+        gtk_check_menu_item_set_active(
+            GTK_CHECK_MENU_ITEM(mode_check_group.items[0]), FALSE);
+    }
 
     gtk_widget_queue_draw(widget);
     return TRUE;
@@ -275,28 +296,189 @@ static void menu_load_specific_file(GtkWidget *w, gpointer data)
     gtk_widget_queue_draw(global_drawing_area);
 }
 
+static void on_exclusive_check_toggled(GtkCheckMenuItem *item, gpointer data)
+{
+    ExclusiveCheckGroup *group = (ExclusiveCheckGroup *)data;
+    int i;
+
+    if (group->updating || !gtk_check_menu_item_get_active(item))
+        return;
+
+    group->updating = TRUE;
+    for (i = 0; i < group->count; i++) {
+        GtkWidget *other = group->items[i];
+        if (other != GTK_WIDGET(item) && other != NULL)
+            gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(other), FALSE);
+    }
+    group->updating = FALSE;
+}
+
 /* Actions menu callbacks */
 static void menu_mode_panel(GtkWidget *w, gpointer data)
 {
-    mode_panel(w, data);
+    MyProgram *me = (MyProgram *)data;
+    if (gtk_check_menu_item_get_active(GTK_CHECK_MENU_ITEM(w))) {
+        mode_panel(w, data);
+    } else if (me->current_mode == MODE_PANEL) {
+        me->current_mode = 0;
+        me->current_poly = -1;
+        me->temp_point = -1;
+        printf("MODE_PANEL mode disabled\n");
+    }
+    gtk_widget_queue_draw(global_drawing_area);
+}
+
+static void menu_mode_create_point(GtkWidget *w, gpointer data)
+{
+    MyProgram *me = (MyProgram *)data;
+    if (gtk_check_menu_item_get_active(GTK_CHECK_MENU_ITEM(w))) {
+        mode_create_point(w, data);
+    } else if (me->current_mode == MODE_CREATE_POINT) {
+        me->current_mode = 0;
+        me->current_poly = -1;
+        me->temp_point = -1;
+        printf("Point creation mode disabled\n");
+    }
+    gtk_widget_queue_draw(global_drawing_area);
+}
+
+static void menu_mode_delete_panel(GtkWidget *w, gpointer data)
+{
+    MyProgram *me = (MyProgram *)data;
+    if (gtk_check_menu_item_get_active(GTK_CHECK_MENU_ITEM(w))) {
+        mode_delete_panel(w, data);
+    } else if (me->current_mode == MODE_DELETE_PANEL) {
+        me->current_mode = 0;
+        me->current_poly = -1;
+        me->temp_point = -1;
+        printf("Panel deletion mode disabled\n");
+    }
+    gtk_widget_queue_draw(global_drawing_area);
+}
+
+static void menu_mode_delete_point(GtkWidget *w, gpointer data)
+{
+    MyProgram *me = (MyProgram *)data;
+    if (gtk_check_menu_item_get_active(GTK_CHECK_MENU_ITEM(w))) {
+        mode_delete_point(w, data);
+    } else if (me->current_mode == MODE_DELETE_POINT) {
+        me->current_mode = 0;
+        me->current_poly = -1;
+        me->temp_point = -1;
+        printf("Point deletion mode disabled\n");
+    }
+    gtk_widget_queue_draw(global_drawing_area);
+}
+
+static void menu_mode_delete_cable(GtkWidget *w, gpointer data)
+{
+    MyProgram *me = (MyProgram *)data;
+    if (gtk_check_menu_item_get_active(GTK_CHECK_MENU_ITEM(w))) {
+        mode_delete_cable(w, data);
+    } else if (me->current_mode == MODE_DELETE_CABLE) {
+        me->current_mode = 0;
+        me->current_poly = -1;
+        me->temp_point = -1;
+        printf("Cable deletion mode disabled\n");
+    }
+    gtk_widget_queue_draw(global_drawing_area);
+}
+
+static void menu_mode_move_cable(GtkWidget *w, gpointer data)
+{
+    MyProgram *me = (MyProgram *)data;
+    if (gtk_check_menu_item_get_active(GTK_CHECK_MENU_ITEM(w))) {
+        mode_move_cable(w, data);
+    } else if (me->current_mode == MODE_MOVE_CABLE) {
+        me->current_mode = 0;
+        me->moving_cable = -1;
+        me->is_moving_cable = FALSE;
+        printf("Cable move mode disabled\n");
+    }
+    gtk_widget_queue_draw(global_drawing_area);
+}
+
+static void menu_mode_move_point(GtkWidget *w, gpointer data)
+{
+    MyProgram *me = (MyProgram *)data;
+    if (gtk_check_menu_item_get_active(GTK_CHECK_MENU_ITEM(w))) {
+        mode_move_point(w, data);
+    } else if (me->current_mode == MODE_MOVE_POINT) {
+        me->current_mode = 0;
+        me->moving_point = -1;
+        me->is_moving_point = FALSE;
+        printf("Point move mode disabled\n");
+    }
+    gtk_widget_queue_draw(global_drawing_area);
+}
+
+static void menu_mode_move_panel(GtkWidget *w, gpointer data)
+{
+    MyProgram *me = (MyProgram *)data;
+    if (gtk_check_menu_item_get_active(GTK_CHECK_MENU_ITEM(w))) {
+        mode_move_panel(w, data);
+    } else if (me->current_mode == MODE_MOVE_PANEL) {
+        me->current_mode = 0;
+        me->moving_panel = -1;
+        me->is_moving_panel = FALSE;
+        printf("Panel move mode disabled\n");
+    }
+    gtk_widget_queue_draw(global_drawing_area);
+}
+
+static void menu_mode_delete_link(GtkWidget *w, gpointer data)
+{
+    MyProgram *me = (MyProgram *)data;
+    if (gtk_check_menu_item_get_active(GTK_CHECK_MENU_ITEM(w))) {
+        mode_delete_link(w, data);
+    } else if (me->current_mode == MODE_DELETE_LINK) {
+        me->current_mode = 0;
+        me->current_poly = -1;
+        me->temp_point = -1;
+        printf("Link deletion mode disabled\n");
+    }
     gtk_widget_queue_draw(global_drawing_area);
 }
 
 static void menu_mode_cable(GtkWidget *w, gpointer data)
 {
-    mode_cable(w, data);
+    MyProgram *me = (MyProgram *)data;
+    if (gtk_check_menu_item_get_active(GTK_CHECK_MENU_ITEM(w))) {
+        mode_cable(w, data);
+    } else if (me->current_mode == MODE_CABLE) {
+        me->current_mode = 0;
+        me->current_poly = -1;
+        me->temp_point = -1;
+        printf("MODE_CABLE mode disabled\n");
+    }
     gtk_widget_queue_draw(global_drawing_area);
 }
 
 static void menu_mode_link(GtkWidget *w, gpointer data)
 {
-    mode_link(w, data);
+    MyProgram *me = (MyProgram *)data;
+    if (gtk_check_menu_item_get_active(GTK_CHECK_MENU_ITEM(w))) {
+        mode_link(w, data);
+    } else if (me->current_mode == MODE_LINK) {
+        me->current_mode = 0;
+        me->current_poly = -1;
+        me->temp_point = -1;
+        printf("MODE_LINK mode disabled\n");
+    }
     gtk_widget_queue_draw(global_drawing_area);
 }
 
 static void menu_mode_modify_uv(GtkWidget *w, gpointer data)
 {
-    mode_modify_uv(w, data);
+    MyProgram *me = (MyProgram *)data;
+    if (gtk_check_menu_item_get_active(GTK_CHECK_MENU_ITEM(w))) {
+        mode_modify_uv(w, data);
+    } else if (me->current_mode == MODE_MODIFY_UV) {
+        me->current_mode = 0;
+        me->current_poly = -1;
+        me->temp_point = -1;
+        printf("MODE_MODIFY_UV mode disabled\n");
+    }
     gtk_widget_queue_draw(global_drawing_area);
 }
 
@@ -334,7 +516,15 @@ static void menu_zoom_pixel_m(GtkWidget *w, gpointer data)
 /* Alignment menu callbacks */
 static void menu_mode_align(GtkWidget *w, gpointer data)
 {
-    mode_align(w, data);
+    MyProgram *me = (MyProgram *)data;
+    if (gtk_check_menu_item_get_active(GTK_CHECK_MENU_ITEM(w))) {
+        mode_align(w, data);
+    } else if (me->current_mode == MODE_ALIGN) {
+        me->current_mode = 0;
+        me->current_poly = -1;
+        me->temp_point = -1;
+        printf("MODE_ALIGN mode disabled\n");
+    }
     gtk_widget_queue_draw(global_drawing_area);
 }
 
@@ -372,6 +562,22 @@ static void menu_toggle_points(GtkWidget *w, gpointer data)
 static void menu_toggle_panels(GtkWidget *w, gpointer data)
 {
     toggle_panels(w, data);
+    gtk_widget_queue_draw(global_drawing_area);
+}
+
+static void menu_toggle_u_coordinates(GtkWidget *w, gpointer data)
+{
+    MyProgram *me = (MyProgram *)data;
+    me->show_u_coordinates = gtk_check_menu_item_get_active(GTK_CHECK_MENU_ITEM(w));
+    printf("U coordinates display: %s\n", me->show_u_coordinates ? "ON" : "OFF");
+    gtk_widget_queue_draw(global_drawing_area);
+}
+
+static void menu_toggle_v_coordinates(GtkWidget *w, gpointer data)
+{
+    MyProgram *me = (MyProgram *)data;
+    me->show_v_coordinates = gtk_check_menu_item_get_active(GTK_CHECK_MENU_ITEM(w));
+    printf("V coordinates display: %s\n", me->show_v_coordinates ? "ON" : "OFF");
     gtk_widget_queue_draw(global_drawing_area);
 }
 
@@ -460,7 +666,8 @@ static void create_load_file_submenu(GtkWidget *parent_menu, MyProgram *me)
 
     while ((entry = readdir(dir)) != NULL) {
         int len = strlen(entry->d_name);
-        if (len > 4 && strcmp(entry->d_name + len - 4, ".dat") == 0) {
+        if (len > 4 && (strcasecmp(entry->d_name + len - 4, ".dat") == 0 ||
+                        strcasecmp(entry->d_name + len - 4, ".don") == 0)) {
             char *filename = strdup(entry->d_name);
             item = gtk_menu_item_new_with_label(filename);
             g_signal_connect(item, "activate",
@@ -510,19 +717,33 @@ static GtkWidget* create_menubar(MyProgram *me)
     menu = gtk_menu_new();
     gtk_menu_item_set_submenu(GTK_MENU_ITEM(item), menu);
 
-    item = gtk_menu_item_new_with_label("Create Panels");
+    item = gtk_check_menu_item_new_with_label("Create Panel");
+    mode_check_group.items[0] = item;
+    g_signal_connect(item, "toggled", G_CALLBACK(on_exclusive_check_toggled), &mode_check_group);
     g_signal_connect(item, "activate", G_CALLBACK(menu_mode_panel), me);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
 
-    item = gtk_menu_item_new_with_label("Create Cables");
+    item = gtk_check_menu_item_new_with_label("Create Point");
+    mode_check_group.items[4] = item;
+    g_signal_connect(item, "toggled", G_CALLBACK(on_exclusive_check_toggled), &mode_check_group);
+    g_signal_connect(item, "activate", G_CALLBACK(menu_mode_create_point), me);
+    gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
+
+    item = gtk_check_menu_item_new_with_label("Create Cables");
+    mode_check_group.items[1] = item;
+    g_signal_connect(item, "toggled", G_CALLBACK(on_exclusive_check_toggled), &mode_check_group);
     g_signal_connect(item, "activate", G_CALLBACK(menu_mode_cable), me);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
 
-    item = gtk_menu_item_new_with_label("Create Links");
+    item = gtk_check_menu_item_new_with_label("Create Links");
+    mode_check_group.items[2] = item;
+    g_signal_connect(item, "toggled", G_CALLBACK(on_exclusive_check_toggled), &mode_check_group);
     g_signal_connect(item, "activate", G_CALLBACK(menu_mode_link), me);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
 
-    item = gtk_menu_item_new_with_label("Modify UV");
+    item = gtk_check_menu_item_new_with_label("Modify UV");
+    mode_check_group.items[3] = item;
+    g_signal_connect(item, "toggled", G_CALLBACK(on_exclusive_check_toggled), &mode_check_group);
     g_signal_connect(item, "activate", G_CALLBACK(menu_mode_modify_uv), me);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
 
@@ -536,6 +757,60 @@ static GtkWidget* create_menubar(MyProgram *me)
 
     item = gtk_menu_item_new_with_label("Clear All");
     g_signal_connect(item, "activate", G_CALLBACK(menu_clear_all), me);
+    gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
+
+    /* ===== Menu Deletion ===== */
+    item = gtk_menu_item_new_with_label("Deletion");
+    gtk_menu_shell_append(GTK_MENU_SHELL(menubar), item);
+    menu = gtk_menu_new();
+    gtk_menu_item_set_submenu(GTK_MENU_ITEM(item), menu);
+
+    item = gtk_check_menu_item_new_with_label("Delete Panel");
+    deletion_check_group.items[0] = item;
+    g_signal_connect(item, "toggled", G_CALLBACK(on_exclusive_check_toggled), &deletion_check_group);
+    g_signal_connect(item, "activate", G_CALLBACK(menu_mode_delete_panel), me);
+    gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
+
+    item = gtk_check_menu_item_new_with_label("Delete Point");
+    deletion_check_group.items[3] = item;
+    g_signal_connect(item, "toggled", G_CALLBACK(on_exclusive_check_toggled), &deletion_check_group);
+    g_signal_connect(item, "activate", G_CALLBACK(menu_mode_delete_point), me);
+    gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
+
+    item = gtk_check_menu_item_new_with_label("Delete Cable");
+    deletion_check_group.items[1] = item;
+    g_signal_connect(item, "toggled", G_CALLBACK(on_exclusive_check_toggled), &deletion_check_group);
+    g_signal_connect(item, "activate", G_CALLBACK(menu_mode_delete_cable), me);
+    gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
+
+    item = gtk_check_menu_item_new_with_label("Delete Link");
+    deletion_check_group.items[2] = item;
+    g_signal_connect(item, "toggled", G_CALLBACK(on_exclusive_check_toggled), &deletion_check_group);
+    g_signal_connect(item, "activate", G_CALLBACK(menu_mode_delete_link), me);
+    gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
+
+    /* ===== Menu Move ===== */
+    item = gtk_menu_item_new_with_label("Move");
+    gtk_menu_shell_append(GTK_MENU_SHELL(menubar), item);
+    menu = gtk_menu_new();
+    gtk_menu_item_set_submenu(GTK_MENU_ITEM(item), menu);
+
+    item = gtk_check_menu_item_new_with_label("Move Panel");
+    move_check_group.items[0] = item;
+    g_signal_connect(item, "toggled", G_CALLBACK(on_exclusive_check_toggled), &move_check_group);
+    g_signal_connect(item, "activate", G_CALLBACK(menu_mode_move_panel), me);
+    gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
+
+    item = gtk_check_menu_item_new_with_label("Move Cable");
+    move_check_group.items[1] = item;
+    g_signal_connect(item, "toggled", G_CALLBACK(on_exclusive_check_toggled), &move_check_group);
+    g_signal_connect(item, "activate", G_CALLBACK(menu_mode_move_cable), me);
+    gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
+
+    item = gtk_check_menu_item_new_with_label("Move Point");
+    move_check_group.items[2] = item;
+    g_signal_connect(item, "toggled", G_CALLBACK(on_exclusive_check_toggled), &move_check_group);
+    g_signal_connect(item, "activate", G_CALLBACK(menu_mode_move_point), me);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
 
     /* ===== Menu Zoom ===== */
@@ -560,7 +835,9 @@ static GtkWidget* create_menubar(MyProgram *me)
     menu = gtk_menu_new();
     gtk_menu_item_set_submenu(GTK_MENU_ITEM(item), menu);
 
-    item = gtk_menu_item_new_with_label("Alignment Mode");
+    item = gtk_check_menu_item_new_with_label("Alignment Mode");
+    mode_check_group.items[4] = item;
+    g_signal_connect(item, "toggled", G_CALLBACK(on_exclusive_check_toggled), &mode_check_group);
     g_signal_connect(item, "activate", G_CALLBACK(menu_mode_align), me);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
 
@@ -591,24 +868,37 @@ static GtkWidget* create_menubar(MyProgram *me)
     menu = gtk_menu_new();
     gtk_menu_item_set_submenu(GTK_MENU_ITEM(item), menu);
 
-    item = gtk_menu_item_new_with_label("Points");
+    item = gtk_check_menu_item_new_with_label("Points");
+    gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(item), me->show_points);
     g_signal_connect(item, "activate", G_CALLBACK(menu_toggle_points), me);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
 
-    item = gtk_menu_item_new_with_label("Panels");
+    item = gtk_check_menu_item_new_with_label("Panels");
+    gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(item), me->show_panels);
     g_signal_connect(item, "activate", G_CALLBACK(menu_toggle_panels), me);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
 
-    item = gtk_menu_item_new_with_label("Cables");
+    item = gtk_check_menu_item_new_with_label("Cables");
+    gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(item), me->show_cables);
     g_signal_connect(item, "activate", G_CALLBACK(menu_toggle_cables), me);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
 
-    item = gtk_menu_item_new_with_label("Interconnections");
+    item = gtk_check_menu_item_new_with_label("Interconnections");
+    gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(item), me->show_links);
     g_signal_connect(item, "activate", G_CALLBACK(menu_toggle_links), me);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
 
-    item = gtk_menu_item_new_with_label("Axes");
+    item = gtk_check_menu_item_new_with_label("Axes");
+    gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(item), me->show_axes);
     g_signal_connect(item, "activate", G_CALLBACK(menu_toggle_axes), me);
+    gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
+
+    item = gtk_check_menu_item_new_with_label("U coordinates");
+    g_signal_connect(item, "activate", G_CALLBACK(menu_toggle_u_coordinates), me);
+    gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
+
+    item = gtk_check_menu_item_new_with_label("V coordinates");
+    g_signal_connect(item, "activate", G_CALLBACK(menu_toggle_v_coordinates), me);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
 
     /* ===== Menu Numbers ===== */
@@ -618,19 +908,23 @@ static GtkWidget* create_menubar(MyProgram *me)
     menu = gtk_menu_new();
     gtk_menu_item_set_submenu(GTK_MENU_ITEM(item), menu);
 
-    item = gtk_menu_item_new_with_label("Point Numbers");
+    item = gtk_check_menu_item_new_with_label("Point");
+    gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(item), me->show_point_numbers);
     g_signal_connect(item, "activate", G_CALLBACK(menu_toggle_point_numbers), me);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
 
-    item = gtk_menu_item_new_with_label("Panel Numbers");
+    item = gtk_check_menu_item_new_with_label("Panel");
+    gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(item), me->show_panel_numbers);
     g_signal_connect(item, "activate", G_CALLBACK(menu_toggle_panel_numbers), me);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
 
-    item = gtk_menu_item_new_with_label("Cable Numbers");
+    item = gtk_check_menu_item_new_with_label("Cable");
+    gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(item), me->show_cable_numbers);
     g_signal_connect(item, "activate", G_CALLBACK(menu_toggle_cable_numbers), me);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
 
-    item = gtk_menu_item_new_with_label("Interconnection Numbers");
+    item = gtk_check_menu_item_new_with_label("Interconnection");
+    gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(item), me->show_link_numbers);
     g_signal_connect(item, "activate", G_CALLBACK(menu_toggle_link_numbers), me);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
 
@@ -641,19 +935,23 @@ static GtkWidget* create_menubar(MyProgram *me)
     menu = gtk_menu_new();
     gtk_menu_item_set_submenu(GTK_MENU_ITEM(item), menu);
 
-    item = gtk_menu_item_new_with_label("Point Types");
+    item = gtk_check_menu_item_new_with_label("Point");
+    gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(item), me->show_point_types);
     g_signal_connect(item, "activate", G_CALLBACK(menu_toggle_point_types), me);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
 
-    item = gtk_menu_item_new_with_label("Panel Types");
+    item = gtk_check_menu_item_new_with_label("Panel");
+    gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(item), me->show_panel_types);
     g_signal_connect(item, "activate", G_CALLBACK(menu_toggle_panel_types), me);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
 
-    item = gtk_menu_item_new_with_label("Edge Types");
+    item = gtk_check_menu_item_new_with_label("Edge");
+    gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(item), me->show_edge_types);
     g_signal_connect(item, "activate", G_CALLBACK(menu_toggle_edge_types), me);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
 
-    item = gtk_menu_item_new_with_label("Cable Types");
+    item = gtk_check_menu_item_new_with_label("Cable");
+    gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(item), me->show_cable_types);
     g_signal_connect(item, "activate", G_CALLBACK(menu_toggle_cable_types), me);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
 
@@ -711,12 +1009,18 @@ int main(int argc, char **argv)
     mydata.current_mode = 0;	//do nothing by default
     mydata.current_poly = -1;
     mydata.temp_point = -1;
+    mydata.moving_panel = -1;
+    mydata.is_moving_panel = FALSE;
+    mydata.moving_cable = -1;
+    mydata.is_moving_cable = FALSE;
+    mydata.moving_point = -1;
+    mydata.is_moving_point = FALSE;
     mydata.selected_poly = -1;
     mydata.selected_edge = -1;
     mydata.draw_area_width = X_SIZE;
     mydata.draw_area_height = Y_SIZE;
     mydata.zoom_factor = 1.0;
-    mydata.zoom_pixel_m = 1.0;
+    mydata.zoom_pixel_m = 10.0;
     mydata.pan_x = 0;
     mydata.pan_y = 0;
     mydata.is_panning = FALSE;
@@ -734,6 +1038,8 @@ int main(int argc, char **argv)
     mydata.show_cables = TRUE;
     mydata.show_links = TRUE;
     mydata.show_axes = FALSE;
+    mydata.show_u_coordinates = FALSE;
+    mydata.show_v_coordinates = FALSE;
 
     mydata.show_point_numbers = FALSE;
     mydata.show_panel_numbers = FALSE;
