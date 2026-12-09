@@ -12,6 +12,14 @@ typedef void* Widget;
 
 /* Callbacks pour les boutons */
 void mode_panel(Widget w, void *data);
+void mode_create_point(Widget w, void *data);
+void mode_delete_panel(Widget w, void *data);
+void mode_delete_point(Widget w, void *data);
+void mode_delete_cable(Widget w, void *data);
+void mode_delete_link(Widget w, void *data);
+void mode_move_panel(Widget w, void *data);
+void mode_move_cable(Widget w, void *data);
+void mode_move_point(Widget w, void *data);
 void mode_cable(Widget w, void *data);
 void mode_link(Widget w, void *data);
 void mode_align(Widget w, void *data);
