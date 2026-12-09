@@ -3,7 +3,7 @@
 
 void init_display(int argc, char **argv, MyProgram *me)
 	{
-	/*on est rendu a w[104] et on est limite a w[200] cf phobos.h*/
+	/*on est rendu a w[105] et on est limite a w[200] cf phobos.h*/
 	
 	if (OpenDisplay(argc, argv) == FALSE) return;
 
