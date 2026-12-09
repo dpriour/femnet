@@ -7,8 +7,8 @@
 
 #define MAX_POINTS 1000
 #define MAX_PANELS 100
-#define MAX_CABLES 100
-#define MAX_LINKS 200
+#define MAX_CABLES 500
+#define MAX_LINKS 1000
 
 #define MODE_PANEL   1
 #define MODE_CABLE   2
@@ -17,6 +17,14 @@
 #define MODE_MODIFY_UV 5
 #define MODE_MODIFY_Z  6
 #define MODE_MODIFY_PANEL  7
+#define MODE_DELETE_PANEL  8
+#define MODE_DELETE_CABLE  9
+#define MODE_DELETE_LINK  10
+#define MODE_MOVE_PANEL   11
+#define MODE_MOVE_CABLE   12
+#define MODE_MOVE_POINT   13
+#define MODE_DELETE_POINT 14
+#define MODE_CREATE_POINT 15
 
 #define MAX_UNDO 10  /* Nombre maximum d'actions annulables */
 
@@ -91,9 +99,15 @@ typedef struct {
     Link links[MAX_LINKS];
     int num_links;
 
-    int current_mode;     /* MODE_PANEL, MODE_CABLE, MODE_LINK */
+    int current_mode;     /* Mode d’édition courant */
     int current_poly;     /* panele en cours de création */
     int temp_point;       /* point temporaire pour cable/lien */
+    int moving_panel;     /* panel sélectionné pour le déplacement */
+    int is_moving_panel;  /* déplacement de panel en cours */
+    int moving_cable;     /* câble sélectionné pour le déplacement */
+    int is_moving_cable;  /* déplacement de câble en cours */
+    int moving_point;     /* point sélectionné pour le déplacement */
+    int is_moving_point;  /* déplacement de point en cours */
 
     /* Pour le mode modification UV */
     int selected_poly;    /* panele dont un côté est sélectionné (-1 si aucun) */
@@ -131,6 +145,8 @@ typedef struct {
     int show_cables;        /* 1 pour afficher les cables */
     int show_links;           /* 1 pour afficher les interconnections */
     int show_axes;            /* 1 pour afficher les axes */
+    int show_u_coordinates;   /* 1 pour afficher les coordonnées U des sommets */
+    int show_v_coordinates;   /* 1 pour afficher les coordonnées V des sommets */
 
     /* Contrôle de l'affichage des numéros */
     int show_point_numbers;   /* 1 pour afficher les numéros des points */
