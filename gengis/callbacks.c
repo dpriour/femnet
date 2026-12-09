@@ -6,6 +6,8 @@
 #include <stdlib.h>
 #include <math.h>
 #include <string.h>
+#include <strings.h>
+#include <ctype.h>
 #include <dirent.h>
 #include "main.h"
 #include "callbacks.h"
@@ -74,6 +76,99 @@ void mode_panel(Widget w, void *data)
     me->temp_point = -1;
     printf("Mode: Creating panels\n");
     printf("Click to add vertices. Double-click to close panel.\n");
+}
+
+void mode_create_point(Widget w, void *data)
+{
+    MyProgram *me = (MyProgram *)data;
+    me->current_mode = MODE_CREATE_POINT;
+    me->current_poly = -1;
+    me->temp_point = -1;
+    printf("Mode: Create point - click inside a panel near its edge\n");
+}
+
+void mode_delete_panel(Widget w, void *data)
+{
+    MyProgram *me = (MyProgram *)data;
+    me->current_mode = MODE_DELETE_PANEL;
+    me->current_poly = -1;
+    me->temp_point = -1;
+    printf("Mode: Delete panel - click near its barycentre\n");
+}
+
+void mode_delete_point(Widget w, void *data)
+{
+    MyProgram *me = (MyProgram *)data;
+    me->current_mode = MODE_DELETE_POINT;
+    me->current_poly = -1;
+    me->temp_point = -1;
+    printf("Mode: Delete point - click inside a panel near its node\n");
+}
+
+void mode_delete_cable(Widget w, void *data)
+{
+    MyProgram *me = (MyProgram *)data;
+    me->current_mode = MODE_DELETE_CABLE;
+    me->current_poly = -1;
+    me->temp_point = -1;
+    printf("Mode: Delete cable - click near its barycentre\n");
+}
+
+void mode_delete_link(Widget w, void *data)
+{
+    MyProgram *me = (MyProgram *)data;
+    me->current_mode = MODE_DELETE_LINK;
+    me->current_poly = -1;
+    me->temp_point = -1;
+    printf("Mode: Delete link - click near its barycentre\n");
+}
+
+void mode_move_panel(Widget w, void *data)
+{
+    MyProgram *me = (MyProgram *)data;
+    me->current_mode = MODE_MOVE_PANEL;
+    me->current_poly = -1;
+    me->temp_point = -1;
+    me->moving_panel = -1;
+    me->is_moving_panel = FALSE;
+    me->moving_cable = -1;
+    me->is_moving_cable = FALSE;
+    me->moving_point = -1;
+    me->is_moving_point = FALSE;
+    me->is_panning = FALSE;
+    printf("Mode: Move panel - click its barycentre and drag with left mouse button\n");
+}
+
+void mode_move_cable(Widget w, void *data)
+{
+    MyProgram *me = (MyProgram *)data;
+    me->current_mode = MODE_MOVE_CABLE;
+    me->current_poly = -1;
+    me->temp_point = -1;
+    me->moving_panel = -1;
+    me->is_moving_panel = FALSE;
+    me->moving_cable = -1;
+    me->is_moving_cable = FALSE;
+    me->moving_point = -1;
+    me->is_moving_point = FALSE;
+    me->is_panning = FALSE;
+    printf("Mode: Move cable - click near its barycentre and drag with left mouse button\n");
+}
+
+void mode_move_point(Widget w, void *data)
+{
+    MyProgram *me = (MyProgram *)data;
+    me->current_mode = MODE_MOVE_POINT;
+    me->current_poly = -1;
+    me->temp_point = -1;
+    me->moving_panel = -1;
+    me->is_moving_panel = FALSE;
+    me->moving_cable = -1;
+    me->is_moving_cable = FALSE;
+    me->moving_point = -1;
+    me->is_moving_point = FALSE;
+    me->is_panning = FALSE;
+    printf("Mode: Move point - click near a point and drag with left mouse button\n");
 }
 
 void mode_cable(Widget w, void *data)
@@ -168,6 +263,93 @@ void set_view_plane(Widget w, void *data)
 
 /* ===== CALLBACKS POUR LES ÉVÉNEMENTS SOURIS ===== */
 
+/* Find a closed panel containing the screen click and its nearest edge. */
+static int find_panel_edge_for_click(MyProgram *me, int x, int y,
+                                     int *panel_idx_out, int *edge_idx_out,
+                                     double *edge_t_out)
+{
+    int i, j;
+    double closest_dist2 = 0.0, closest_t = 0.0;
+    int closest_panel = -1, closest_edge = -1;
+
+    for (i = 0; i < me->num_panels; i++) {
+        Panel *panel = &me->panels[i];
+        int inside = FALSE;
+        int valid = TRUE;
+        double best_dist2 = 0.0, best_t = 0.0;
+        int best_edge = -1;
+
+        if (!panel->closed || panel->num_points < 3) continue;
+        for (j = 0; j < panel->num_points; j++) {
+            int idx = panel->points[j];
+            if (idx < 0 || idx >= me->num_points || !me->points[idx].used) {
+                valid = FALSE;
+                break;
+            }
+        }
+        if (!valid) continue;
+
+        /* Ray casting tests whether the click lies within the panel. */
+        {
+            int k;
+            for (j = 0, k = panel->num_points - 1;
+                 j < panel->num_points; k = j++) {
+                int jx, jy, kx, ky;
+                Point *pj = &me->points[panel->points[j]];
+                Point *pk = &me->points[panel->points[k]];
+                world_to_screen(me, pj->x, pj->y, pj->z, &jx, &jy);
+                world_to_screen(me, pk->x, pk->y, pk->z, &kx, &ky);
+                if (((jy > y) != (ky > y)) &&
+                    (x < (double)(kx - jx) * (y - jy) /
+                         (double)(ky - jy) + jx))
+                    inside = !inside;
+            }
+        }
+        if (!inside) continue;
+
+        for (j = 0; j < panel->num_points; j++) {
+            int next = (j + 1) % panel->num_points;
+            int ax, ay, bx, by;
+            double dx, dy, len2, t, px, py, ex, ey, dist2;
+            Point *a = &me->points[panel->points[j]];
+            Point *b = &me->points[panel->points[next]];
+            world_to_screen(me, a->x, a->y, a->z, &ax, &ay);
+            world_to_screen(me, b->x, b->y, b->z, &bx, &by);
+            dx = bx - ax;
+            dy = by - ay;
+            len2 = dx * dx + dy * dy;
+            if (len2 <= 0.0) continue;
+            t = ((x - ax) * dx + (y - ay) * dy) / len2;
+            if (t < 0.0) t = 0.0;
+            if (t > 1.0) t = 1.0;
+            px = ax + t * dx;
+            py = ay + t * dy;
+            ex = x - px;
+            ey = y - py;
+            dist2 = ex * ex + ey * ey;
+            if (best_edge < 0 || dist2 < best_dist2) {
+                best_dist2 = dist2;
+                best_edge = j;
+                best_t = t;
+            }
+        }
+        if (best_edge >= 0 &&
+            (closest_edge < 0 || best_dist2 < closest_dist2)) {
+            closest_dist2 = best_dist2;
+            closest_t = best_t;
+            closest_panel = i;
+            closest_edge = best_edge;
+        }
+    }
+    if (closest_edge >= 0) {
+        *panel_idx_out = closest_panel;
+        *edge_idx_out = closest_edge;
+        *edge_t_out = closest_t;
+        return TRUE;
+    }
+    return FALSE;
+}
+
 void button_down(Widget w, int button, int x, int y, void *data)
 {
     MyProgram *me = (MyProgram *)data;
@@ -188,8 +370,8 @@ void button_down(Widget w, int button, int x, int y, void *data)
         return;
     }
 
-    /* Gérer le panning avec bouton droit */
-    if (button == 3) {  /* Bouton droit = Pan */
+    /* Le bouton droit reste réservé au panning de la vue. */
+    if (button == 3) {
         me->is_panning = TRUE;
         me->last_mouse_x = x;
         me->last_mouse_y = y;
@@ -205,94 +387,33 @@ void button_down(Widget w, int button, int x, int y, void *data)
     case MODE_MODIFY_UV:
         /* Détecter le côté de panele cliqué */
         {
-            int wx, wy, wz;
-            int i, j;
-            int found = FALSE;
+            int panel_idx = -1, candidate_edge = -1;
             int poly_idx = -1, edge_idx = -1;
-            //double min_dist = 15.0;  /* tolérance de 15 pixels */
-            Panel *poly1 = &me->panels[0];
-            int p1_idx1 = poly1->points[0];
-            int p2_idx1 = poly1->points[1];
-                    double x1, y1, x2, y2, wx_2d, wy_2d;
-                    switch (me->view_plane) {
-                        case 1:  /* Normal=X, écran montre Y,Z */
-                            x1 = me->points[p1_idx1].y;
-                            y1 = me->points[p1_idx1].z;
-                            x2 = me->points[p2_idx1].y;
-                            y2 = me->points[p2_idx1].z;
-                            break;
-                        case 2:  /* Normal=Y, écran montre Z,X */
-                            x1 = me->points[p1_idx1].z;
-                            y1 = me->points[p1_idx1].x;
-                            x2 = me->points[p2_idx1].z;
-                            y2 = me->points[p2_idx1].x;
-                            break;
-                        case 3:  /* Normal=Z, écran montre X,Y */
-                        default:
-                            x1 = me->points[p1_idx1].x;
-                            y1 = me->points[p1_idx1].y;
-                            x2 = me->points[p2_idx1].x;
-                            y2 = me->points[p2_idx1].y;
-                            break;
-                    }
-            double min_dist = sqrt((x2-x1)*(x2-x1) + (y2-y1)*(y2-y1));
-            printf("min_dist %4.0lf\n",min_dist);
+            double t;
 
-            screen_to_world(me, x, y, &wx, &wy, &wz);
+            /* Le helper ne retourne un bord que si le clic est dans un panel
+             * fermé. On conserve une tolérance de 15 pixels autour du bord. */
+            if (find_panel_edge_for_click(me, x, y, &panel_idx,
+                                          &candidate_edge, &t)) {
+                Panel *panel = &me->panels[panel_idx];
+                int a_idx = panel->points[candidate_edge];
+                int b_idx = panel->points[(candidate_edge + 1) % panel->num_points];
+                int ax, ay, bx, by;
+                double dx, dy, px, py, ex, ey;
 
-            /* Chercher le côté le plus proche */
-            for (i = 0; i < me->num_panels && !found; i++) {
-                Panel *poly = &me->panels[i];
-                for (j = 0; j < poly->num_points; j++) {
-                    int p1_idx = poly->points[j];
-                    int p2_idx = poly->points[(j+1) % poly->num_points];
-
-                    /* Ne pas traiter le dernier côté si non fermé */
-                    if (j == poly->num_points - 1 && !poly->closed) continue;
-
-                    /* Extraire les bonnes coordonnées selon le plan de vue */
-
-                    switch (me->view_plane) {
-                        case 1:  /* Normal=X, écran montre Y,Z */
-                            x1 = me->points[p1_idx].y;
-                            y1 = me->points[p1_idx].z;
-                            x2 = me->points[p2_idx].y;
-                            y2 = me->points[p2_idx].z;
-                            wx_2d = wy;
-                            wy_2d = wz;
-                            break;
-                        case 2:  /* Normal=Y, écran montre Z,X */
-                            x1 = me->points[p1_idx].z;
-                            y1 = me->points[p1_idx].x;
-                            x2 = me->points[p2_idx].z;
-                            y2 = me->points[p2_idx].x;
-                            wx_2d = wz;
-                            wy_2d = wx;
-                            break;
-                        case 3:  /* Normal=Z, écran montre X,Y */
-                        default:
-                            x1 = me->points[p1_idx].x;
-                            y1 = me->points[p1_idx].y;
-                            x2 = me->points[p2_idx].x;
-                            y2 = me->points[p2_idx].y;
-                            wx_2d = wx;
-                            wy_2d = wy;
-                            break;
-                    }
-                    //double Nx,Ny;
-                    //Nx = y2-y1;                    Ny = x1-x2;
-                    double lN = sqrt((y2-y1)*(y2-y1) + (x1-x2)*(x1-x2));
-                    double alpha = ((wx_2d-x1)*(x2-x1)+(wy_2d-y1)*(y2-y1)) / ((x2-x1)*(x2-x1)+(y2-y1)*(y2-y1));
-                    double beta = ((wx_2d-x1)*(y2-y1)+(wy_2d-y1)*(x1-x2)) / ((x2-x1)*(x2-x1)+(y2-y1)*(y2-y1));
-                    double dist = beta * lN;
-		    printf("w %4.0lf %4.0lf xyz %4d %4d %4d x1y1 %4.0lf %4.0lf",wx_2d,wy_2d,me->points[p1_idx].x,me->points[p1_idx].y,me->points[p1_idx].z,x1,y1);
-                    printf(" dist %6.2lf\n",dist);
-                    if ((dist < min_dist) && (dist > 0.0) && (alpha >= 0.0) && (alpha <= 1.0))
-                    {
-                    min_dist = dist;
-                    poly_idx = i;
-                    edge_idx = j;
-                    }
+                world_to_screen(me, me->points[a_idx].x, me->points[a_idx].y,
+                                me->points[a_idx].z, &ax, &ay);
+                world_to_screen(me, me->points[b_idx].x, me->points[b_idx].y,
+                                me->points[b_idx].z, &bx, &by);
+                dx = bx - ax;
+                dy = by - ay;
+                px = ax + t * dx;
+                py = ay + t * dy;
+                ex = x - px;
+                ey = y - py;
+                if (ex * ex + ey * ey <= 15.0 * 15.0) {
+                    poly_idx = panel_idx;
+                    edge_idx = candidate_edge;
                 }
             }
 
@@ -594,6 +715,543 @@ void button_down(Widget w, int button, int x, int y, void *data)
         }
         break;
 
+    case MODE_MOVE_PANEL:
+        {
+            int i, j;
+            int nearest_panel = -1;
+            double best_dist2 = 0.0;
+
+            me->moving_panel = -1;
+            for (i = 0; i < me->num_panels; i++) {
+                double cx = 0.0, cy = 0.0, cz = 0.0;
+                double dx, dy, dist2;
+                int center_x, center_y, count = 0;
+                for (j = 0; j < me->panels[i].num_points; j++) {
+                    int point_idx = me->panels[i].points[j];
+                    if (point_idx < 0 || point_idx >= me->num_points ||
+                        !me->points[point_idx].used)
+                        continue;
+                    cx += me->points[point_idx].x;
+                    cy += me->points[point_idx].y;
+                    cz += me->points[point_idx].z;
+                    count++;
+                }
+                if (count == 0) continue;
+                cx /= count;
+                cy /= count;
+                cz /= count;
+                world_to_screen(me, (int)cx, (int)cy, (int)cz,
+                                &center_x, &center_y);
+                dx = x - center_x;
+                dy = y - center_y;
+                dist2 = dx * dx + dy * dy;
+                if (nearest_panel == -1 || dist2 < best_dist2) {
+                    best_dist2 = dist2;
+                    nearest_panel = i;
+                }
+            }
+            if (nearest_panel >= 0) {
+                me->moving_panel = nearest_panel;
+                save_state(me);
+                me->is_moving_panel = TRUE;
+                me->last_mouse_x = x;
+                me->last_mouse_y = y;
+                me->is_panning = FALSE;
+                printf("Panel %d selected; drag with left mouse button\n", nearest_panel + 1);
+            } else {
+                printf("No panel available to move\n");
+            }
+        }
+        break;
+
+    case MODE_MOVE_CABLE:
+        {
+            int i;
+            int nearest_cable = -1;
+            double best_dist2 = 0.0;
+
+            me->moving_cable = -1;
+            for (i = 0; i < me->num_cables; i++) {
+                int p1 = me->cables[i].p1;
+                int p2 = me->cables[i].p2;
+                int center_x, center_y;
+                double dx, dy, dist2;
+                if (p1 < 0 || p1 >= me->num_points || p2 < 0 || p2 >= me->num_points ||
+                    !me->points[p1].used || !me->points[p2].used)
+                    continue;
+                world_to_screen(me,
+                    (me->points[p1].x + me->points[p2].x) / 2,
+                    (me->points[p1].y + me->points[p2].y) / 2,
+                    (me->points[p1].z + me->points[p2].z) / 2,
+                    &center_x, &center_y);
+                dx = x - center_x;
+                dy = y - center_y;
+                dist2 = dx * dx + dy * dy;
+                if (nearest_cable == -1 || dist2 < best_dist2) {
+                    best_dist2 = dist2;
+                    nearest_cable = i;
+                }
+            }
+            if (nearest_cable >= 0) {
+                me->moving_cable = nearest_cable;
+                save_state(me);
+                me->is_moving_cable = TRUE;
+                me->last_mouse_x = x;
+                me->last_mouse_y = y;
+                me->is_panning = FALSE;
+                printf("Cable %d selected; drag with left mouse button\n", nearest_cable + 1);
+            } else {
+                printf("No cable available to move\n");
+            }
+        }
+        break;
+
+    case MODE_MOVE_POINT:
+        {
+            int i;
+            int nearest_point = -1;
+            double best_dist2 = 0.0;
+
+            me->moving_point = -1;
+            for (i = 0; i < me->num_points; i++) {
+                int sx, sy;
+                double dx, dy, dist2;
+                if (!me->points[i].used) continue;
+                world_to_screen(me, me->points[i].x, me->points[i].y,
+                                me->points[i].z, &sx, &sy);
+                dx = x - sx;
+                dy = y - sy;
+                dist2 = dx * dx + dy * dy;
+                if (nearest_point == -1 || dist2 < best_dist2) {
+                    best_dist2 = dist2;
+                    nearest_point = i;
+                }
+            }
+            if (nearest_point >= 0) {
+                me->moving_point = nearest_point;
+                save_state(me);
+                me->is_moving_point = TRUE;
+                me->last_mouse_x = x;
+                me->last_mouse_y = y;
+                me->is_panning = FALSE;
+                printf("Point %d selected; drag with left mouse button\n", nearest_point + 1);
+            } else {
+                printf("No point available to move\n");
+            }
+        }
+        break;
+
+    case MODE_DELETE_POINT:
+        {
+            int i, j;
+            int panel_idx = -1;
+            int point_slot = -1;
+            double best_dist2 = 0.0;
+
+            /* A panel qualifies only when the click lies inside its projected polygon. */
+            for (i = 0; i < me->num_panels; i++) {
+                Panel *panel = &me->panels[i];
+                int inside = FALSE;
+                int valid = TRUE;
+
+                if (panel->num_points < 3) continue;
+                for (j = 0; j < panel->num_points; j++) {
+                    int idx = panel->points[j];
+                    if (idx < 0 || idx >= me->num_points || !me->points[idx].used) {
+                        valid = FALSE;
+                        break;
+                    }
+                }
+                if (!valid) continue;
+
+                /* Ray casting in screen coordinates determines panel containment. */
+                {
+                    int inside_poly = FALSE;
+                    int k;
+                    for (j = 0, k = panel->num_points - 1;
+                         j < panel->num_points; k = j++) {
+                        int jx, jy, kx, ky;
+                        Point *pj = &me->points[panel->points[j]];
+                        Point *pk = &me->points[panel->points[k]];
+                        world_to_screen(me, pj->x, pj->y, pj->z, &jx, &jy);
+                        world_to_screen(me, pk->x, pk->y, pk->z, &kx, &ky);
+                        if (((jy > y) != (ky > y)) &&
+                            (x < (double)(kx - jx) * (y - jy) /
+                                 (double)(ky - jy) + jx))
+                            inside_poly = !inside_poly;
+                    }
+                    inside = inside_poly;
+                }
+                if (!inside) continue;
+
+                for (j = 0; j < panel->num_points; j++) {
+                    int idx = panel->points[j];
+                    int sx, sy;
+                    double dx, dy, dist2;
+                    world_to_screen(me, me->points[idx].x, me->points[idx].y,
+                                    me->points[idx].z, &sx, &sy);
+                    dx = x - sx;
+                    dy = y - sy;
+                    dist2 = dx * dx + dy * dy;
+                    if (panel_idx == -1 || dist2 < best_dist2) {
+                        best_dist2 = dist2;
+                        panel_idx = i;
+                        point_slot = j;
+                    }
+                }
+            }
+
+            if (panel_idx < 0 || point_slot < 0) {
+                printf("Click inside a panel to delete its nearest point\n");
+                break;
+            }
+            if (me->panels[panel_idx].num_points <= 3) {
+                printf("Cannot delete a point: a panel must keep at least 3 points\n");
+                break;
+            }
+
+            save_state(me);
+            {
+                Panel *panel = &me->panels[panel_idx];
+                int old_count = panel->num_points;
+                int removed_point = panel->points[point_slot];
+                int closing_edge_type = panel->edge_types[old_count - 1];
+
+                for (i = 0; i < me->num_links; ) {
+                    if (me->links[i].p1 == removed_point ||
+                        me->links[i].p2 == removed_point) {
+                        memmove(&me->links[i], &me->links[i + 1],
+                                (me->num_links - i - 1) * sizeof(Link));
+                        me->num_links--;
+                    } else {
+                        i++;
+                    }
+                }
+
+                for (j = point_slot; j < old_count - 1; j++)
+                    panel->points[j] = panel->points[j + 1];
+                /* Edge types describe outgoing edges; preserve the incoming edge
+                   at the removed vertex and shift the following edge types. */
+                for (j = point_slot; j < old_count - 1; j++)
+                    panel->edge_types[j] = panel->edge_types[j + 1];
+                panel->num_points--;
+                if (panel->closed && point_slot < old_count - 1)
+                    panel->edge_types[panel->num_points - 1] = closing_edge_type;
+
+                /* Hide the global point only when no remaining geometry uses it. */
+                {
+                    int still_referenced = FALSE;
+                    for (i = 0; i < me->num_panels && !still_referenced; i++) {
+                        for (j = 0; j < me->panels[i].num_points; j++) {
+                            if (me->panels[i].points[j] == removed_point) {
+                                still_referenced = TRUE;
+                                break;
+                            }
+                        }
+                    }
+                    for (i = 0; i < me->num_cables && !still_referenced; i++) {
+                        if (me->cables[i].p1 == removed_point ||
+                            me->cables[i].p2 == removed_point)
+                            still_referenced = TRUE;
+                    }
+                    if (!still_referenced)
+                        me->points[removed_point].used = FALSE;
+                }
+                printf("Point %d removed from panel %d\n", removed_point + 1,
+                       panel_idx + 1);
+            }
+        }
+        break;
+
+    case MODE_DELETE_PANEL:
+        {
+            int i, j;
+            int panel_idx = -1;
+            double best_dist2 = 0.0;
+            unsigned char removed_point[MAX_POINTS] = {0};
+            for (i = 0; i < me->num_panels; i++) {
+                double cx = 0.0, cy = 0.0, cz = 0.0;
+                double dx, dy, dist2;
+                int center_x, center_y;
+                int count = 0;
+                for (j = 0; j < me->panels[i].num_points; j++) {
+                    int idx = me->panels[i].points[j];
+                    if (idx < 0 || idx >= me->num_points || !me->points[idx].used) continue;
+                    cx += me->points[idx].x;
+                    cy += me->points[idx].y;
+                    cz += me->points[idx].z;
+                    count++;
+                }
+                if (count == 0) continue;
+                cx /= count;
+                cy /= count;
+                cz /= count;
+                world_to_screen(me, (int)cx, (int)cy, (int)cz,
+                                &center_x, &center_y);
+                dx = x - center_x;
+                dy = y - center_y;
+                dist2 = dx * dx + dy * dy;
+                if (panel_idx == -1 || dist2 < best_dist2) {
+                    best_dist2 = dist2;
+                    panel_idx = i;
+                }
+            }
+
+            if (panel_idx == -1) {
+                printf("No panel barycentre found near click\n");
+                break;
+            }
+
+            save_state(me);
+            for (j = 0; j < me->panels[panel_idx].num_points; j++) {
+                int idx = me->panels[panel_idx].points[j];
+                if (idx >= 0 && idx < me->num_points) removed_point[idx] = 1;
+            }
+            for (i = 0; i < me->num_panels; i++) {
+                if (i == panel_idx) continue;
+                for (j = 0; j < me->panels[i].num_points; j++) {
+                    int idx = me->panels[i].points[j];
+                    if (idx >= 0 && idx < me->num_points) removed_point[idx] = 0;
+                }
+            }
+
+            for (i = 0; i < me->num_links; ) {
+                if ((me->links[i].p1 >= 0 && me->links[i].p1 < me->num_points && removed_point[me->links[i].p1]) ||
+                    (me->links[i].p2 >= 0 && me->links[i].p2 < me->num_points && removed_point[me->links[i].p2])) {
+                    memmove(&me->links[i], &me->links[i + 1], (me->num_links - i - 1) * sizeof(Link));
+                    me->num_links--;
+                } else i++;
+            }
+
+            for (i = 0; i < me->num_cables; ) {
+                if ((me->cables[i].p1 >= 0 && me->cables[i].p1 < me->num_points && removed_point[me->cables[i].p1]) ||
+                    (me->cables[i].p2 >= 0 && me->cables[i].p2 < me->num_points && removed_point[me->cables[i].p2])) {
+                    memmove(&me->cables[i], &me->cables[i + 1], (me->num_cables - i - 1) * sizeof(Cable));
+                    me->num_cables--;
+                } else i++;
+            }
+
+            memmove(&me->panels[panel_idx], &me->panels[panel_idx + 1],
+                    (me->num_panels - panel_idx - 1) * sizeof(Panel));
+            me->num_panels--;
+
+            {
+                int old_num_points = me->num_points;
+                int new_num_points = 0;
+                int point_map[MAX_POINTS];
+                for (i = 0; i < old_num_points; i++) {
+                    if (removed_point[i] || !me->points[i].used) {
+                        point_map[i] = -1;
+                    } else {
+                        point_map[i] = new_num_points;
+                        if (new_num_points != i) me->points[new_num_points] = me->points[i];
+                        new_num_points++;
+                    }
+                }
+                for (i = 0; i < me->num_panels; i++)
+                    for (j = 0; j < me->panels[i].num_points; j++)
+                        me->panels[i].points[j] = point_map[me->panels[i].points[j]];
+                for (i = 0; i < me->num_cables; i++) {
+                    me->cables[i].p1 = point_map[me->cables[i].p1];
+                    me->cables[i].p2 = point_map[me->cables[i].p2];
+                }
+                for (i = 0; i < me->num_links; i++) {
+                    me->links[i].p1 = point_map[me->links[i].p1];
+                    me->links[i].p2 = point_map[me->links[i].p2];
+                }
+                me->num_points = new_num_points;
+            }
+            printf("Panel %d and its unused points and links deleted\n", panel_idx + 1);
+        }
+        break;
+
+    case MODE_DELETE_CABLE:
+        {
+            int i, j;
+            int cable_idx = -1;
+            double best_dist2 = 0.0;
+            unsigned char removed_point[MAX_POINTS] = {0};
+
+            for (i = 0; i < me->num_cables; i++) {
+                int p1 = me->cables[i].p1;
+                int p2 = me->cables[i].p2;
+                int center_x, center_y;
+                double dx, dy, dist2;
+                if (p1 < 0 || p1 >= me->num_points || p2 < 0 || p2 >= me->num_points ||
+                    !me->points[p1].used || !me->points[p2].used) continue;
+                world_to_screen(me,
+                    (me->points[p1].x + me->points[p2].x) / 2,
+                    (me->points[p1].y + me->points[p2].y) / 2,
+                    (me->points[p1].z + me->points[p2].z) / 2,
+                    &center_x, &center_y);
+                dx = x - center_x;
+                dy = y - center_y;
+                dist2 = dx * dx + dy * dy;
+                if (cable_idx == -1 || dist2 < best_dist2) {
+                    best_dist2 = dist2;
+                    cable_idx = i;
+                }
+            }
+
+            if (cable_idx == -1) {
+                printf("No cable found\n");
+                break;
+            }
+
+            save_state(me);
+            removed_point[me->cables[cable_idx].p1] = 1;
+            removed_point[me->cables[cable_idx].p2] = 1;
+            memmove(&me->cables[cable_idx], &me->cables[cable_idx + 1],
+                    (me->num_cables - cable_idx - 1) * sizeof(Cable));
+            me->num_cables--;
+
+            /* Garder les points encore utilisés par un panel ou un autre câble. */
+            for (i = 0; i < me->num_panels; i++)
+                for (j = 0; j < me->panels[i].num_points; j++) {
+                    int idx = me->panels[i].points[j];
+                    if (idx >= 0 && idx < me->num_points) removed_point[idx] = 0;
+                }
+            for (i = 0; i < me->num_cables; i++) {
+                if (me->cables[i].p1 >= 0 && me->cables[i].p1 < me->num_points)
+                    removed_point[me->cables[i].p1] = 0;
+                if (me->cables[i].p2 >= 0 && me->cables[i].p2 < me->num_points)
+                    removed_point[me->cables[i].p2] = 0;
+            }
+
+            for (i = 0; i < me->num_links; ) {
+                int p1 = me->links[i].p1, p2 = me->links[i].p2;
+                if ((p1 >= 0 && p1 < me->num_points && removed_point[p1]) ||
+                    (p2 >= 0 && p2 < me->num_points && removed_point[p2])) {
+                    memmove(&me->links[i], &me->links[i + 1],
+                            (me->num_links - i - 1) * sizeof(Link));
+                    me->num_links--;
+                } else i++;
+            }
+
+            {
+                int old_num_points = me->num_points;
+                int new_num_points = 0;
+                int point_map[MAX_POINTS];
+                for (i = 0; i < old_num_points; i++) {
+                    if (removed_point[i] || !me->points[i].used) {
+                        point_map[i] = -1;
+                    } else {
+                        point_map[i] = new_num_points;
+                        if (new_num_points != i) me->points[new_num_points] = me->points[i];
+                        new_num_points++;
+                    }
+                }
+                for (i = 0; i < me->num_panels; i++)
+                    for (j = 0; j < me->panels[i].num_points; j++)
+                        me->panels[i].points[j] = point_map[me->panels[i].points[j]];
+                for (i = 0; i < me->num_cables; i++) {
+                    me->cables[i].p1 = point_map[me->cables[i].p1];
+                    me->cables[i].p2 = point_map[me->cables[i].p2];
+                }
+                for (i = 0; i < me->num_links; i++) {
+                    me->links[i].p1 = point_map[me->links[i].p1];
+                    me->links[i].p2 = point_map[me->links[i].p2];
+                }
+                me->num_points = new_num_points;
+            }
+            printf("Cable %d and its unused points and links deleted\n", cable_idx + 1);
+        }
+        break;
+
+    case MODE_DELETE_LINK:
+        {
+            int i;
+            int link_idx = -1;
+            double best_dist2 = 0.0;
+
+            for (i = 0; i < me->num_links; i++) {
+                int p1 = me->links[i].p1;
+                int p2 = me->links[i].p2;
+                int center_x, center_y;
+                double dx, dy, dist2;
+                if (p1 < 0 || p1 >= me->num_points || p2 < 0 || p2 >= me->num_points ||
+                    !me->points[p1].used || !me->points[p2].used) continue;
+                world_to_screen(me,
+                    (me->points[p1].x + me->points[p2].x) / 2,
+                    (me->points[p1].y + me->points[p2].y) / 2,
+                    (me->points[p1].z + me->points[p2].z) / 2,
+                    &center_x, &center_y);
+                dx = x - center_x;
+                dy = y - center_y;
+                dist2 = dx * dx + dy * dy;
+                if (link_idx == -1 || dist2 < best_dist2) {
+                    best_dist2 = dist2;
+                    link_idx = i;
+                }
+            }
+
+            if (link_idx == -1) {
+                printf("No link found\n");
+                break;
+            }
+
+            save_state(me);
+            memmove(&me->links[link_idx], &me->links[link_idx + 1],
+                    (me->num_links - link_idx - 1) * sizeof(Link));
+            me->num_links--;
+            printf("Link %d deleted\n", link_idx + 1);
+        }
+        break;
+
+    case MODE_CREATE_POINT:
+        {
+            int j;
+            int panel_idx, edge_idx;
+            double t;
+            Panel *panel;
+            Point *a, *b, *new_point;
+            int point_idx, next_slot, edge_type;
+
+            if (!find_panel_edge_for_click(me, x, y, &panel_idx, &edge_idx, &t)) {
+                printf("Click inside a closed panel to create a point on its nearest edge\n");
+                break;
+            }
+            panel = &me->panels[panel_idx];
+            if (panel->num_points >= 50) {
+                printf("Cannot create point: panel already has the maximum of 50 points\n");
+                break;
+            }
+            if (me->num_points >= MAX_POINTS) {
+                printf("Cannot create point: maximum number of points reached\n");
+                break;
+            }
+
+            next_slot = (edge_idx + 1) % panel->num_points;
+            a = &me->points[panel->points[edge_idx]];
+            b = &me->points[panel->points[next_slot]];
+            edge_type = panel->edge_types[edge_idx];
+            save_state(me);
+
+            point_idx = me->num_points++;
+            new_point = &me->points[point_idx];
+            new_point->x = (int)lrint(a->x + t * (b->x - a->x));
+            new_point->y = (int)lrint(a->y + t * (b->y - a->y));
+            new_point->z = (int)lrint(a->z + t * (b->z - a->z));
+            new_point->u = a->u + t * (b->u - a->u);
+            new_point->v = a->v + t * (b->v - a->v);
+            new_point->type = a->type;
+            new_point->selected = FALSE;
+            new_point->used = TRUE;
+
+            /* Insert after the selected edge's first endpoint. */
+            for (j = panel->num_points; j > edge_idx + 1; j--) {
+                panel->points[j] = panel->points[j - 1];
+                panel->edge_types[j] = panel->edge_types[j - 1];
+            }
+            panel->points[edge_idx + 1] = point_idx;
+            panel->edge_types[edge_idx] = edge_type;
+            panel->edge_types[edge_idx + 1] = edge_type;
+            panel->num_points++;
+            printf("Point %d created on edge %d of panel %d\n",
+                   point_idx + 1, edge_idx + 1, panel_idx + 1);
+        }
+        break;
+
     case MODE_PANEL:
         /* Ajouter un point au panele en cours */
         if (me->current_poly == -1) {
@@ -749,11 +1407,25 @@ void button_up(Widget w, int button, int x, int y, void *data)
     MyProgram *me = (MyProgram *)data;
     int i;
 
-    /* Désactiver le panning quand on relâche le bouton droit */
+    /* Le bouton droit arrête uniquement le panning de la vue. */
     if (button == 3) {
         me->is_panning = FALSE;
         printf("Pan mode disabled\n");
         return;
+    }
+
+    /* Le relâchement gauche arrête le déplacement du panel. */
+    if (button == 1 && me->is_moving_panel) {
+        me->is_moving_panel = FALSE;
+        printf("Panel move stopped\n");
+    }
+    if (button == 1 && me->is_moving_cable) {
+        me->is_moving_cable = FALSE;
+        printf("Cable move stopped\n");
+    }
+    if (button == 1 && me->is_moving_point) {
+        me->is_moving_point = FALSE;
+        printf("Point move stopped\n");
     }
 
     /* Finaliser la sélection rectangulaire en mode alignement */
@@ -850,6 +1522,79 @@ void button_up(Widget w, int button, int x, int y, void *data)
 void mouse_motion(Widget w, int x, int y, void *data)
 {
     MyProgram *me = (MyProgram *)data;
+
+    if (me->is_moving_panel && me->moving_panel >= 0 &&
+        me->moving_panel < me->num_panels) {
+        Panel *panel = &me->panels[me->moving_panel];
+        int dx_screen = x - me->last_mouse_x;
+        int dy_screen = y - me->last_mouse_y;
+        int dx_world = (int)lrint(dx_screen / me->zoom_factor);
+        int dy_world = (int)lrint(-dy_screen / me->zoom_factor);
+        int j, k;
+
+        for (j = 0; j < panel->num_points; j++) {
+            int point_idx = panel->points[j];
+            int duplicate = FALSE;
+            if (point_idx < 0 || point_idx >= me->num_points ||
+                !me->points[point_idx].used)
+                continue;
+            for (k = 0; k < j; k++) {
+                if (panel->points[k] == point_idx) {
+                    duplicate = TRUE;
+                    break;
+                }
+            }
+            if (duplicate) continue;
+            switch (me->view_plane) {
+                case 1: me->points[point_idx].y += dx_world; me->points[point_idx].z += dy_world; break;
+                case 2: me->points[point_idx].z += dx_world; me->points[point_idx].x += dy_world; break;
+                default: me->points[point_idx].x += dx_world; me->points[point_idx].y += dy_world; break;
+            }
+        }
+        me->last_mouse_x = x;
+        me->last_mouse_y = y;
+    }
+
+    if (me->is_moving_cable && me->moving_cable >= 0 &&
+        me->moving_cable < me->num_cables) {
+        Cable *cable = &me->cables[me->moving_cable];
+        int dx_screen = x - me->last_mouse_x;
+        int dy_screen = y - me->last_mouse_y;
+        int dx_world = (int)lrint(dx_screen / me->zoom_factor);
+        int dy_world = (int)lrint(-dy_screen / me->zoom_factor);
+        int endpoints[2] = {cable->p1, cable->p2};
+        int j;
+
+        for (j = 0; j < 2; j++) {
+            int point_idx = endpoints[j];
+            if (point_idx < 0 || point_idx >= me->num_points ||
+                !me->points[point_idx].used || (j == 1 && point_idx == endpoints[0]))
+                continue;
+            switch (me->view_plane) {
+                case 1: me->points[point_idx].y += dx_world; me->points[point_idx].z += dy_world; break;
+                case 2: me->points[point_idx].z += dx_world; me->points[point_idx].x += dy_world; break;
+                default: me->points[point_idx].x += dx_world; me->points[point_idx].y += dy_world; break;
+            }
+        }
+        me->last_mouse_x = x;
+        me->last_mouse_y = y;
+    }
+
+    if (me->is_moving_point && me->moving_point >= 0 &&
+        me->moving_point < me->num_points && me->points[me->moving_point].used) {
+        int dx_screen = x - me->last_mouse_x;
+        int dy_screen = y - me->last_mouse_y;
+        int dx_world = (int)lrint(dx_screen / me->zoom_factor);
+        int dy_world = (int)lrint(-dy_screen / me->zoom_factor);
+        Point *point = &me->points[me->moving_point];
+        switch (me->view_plane) {
+            case 1: point->y += dx_world; point->z += dy_world; break;
+            case 2: point->z += dx_world; point->x += dy_world; break;
+            default: point->x += dx_world; point->y += dy_world; break;
+        }
+        me->last_mouse_x = x;
+        me->last_mouse_y = y;
+    }
 
     /* Si on est en train de panner, déplacer la vue */
     if (me->is_panning) {
@@ -1291,118 +2036,74 @@ void draw_everything(MyProgram *me)
             case 3:  /* Normal=Z, écran montre X (horizontal) et Y (vertical) */
             default:
                 /* Axe X (horizontal) */
-                world_to_screen(me, -10000, 0, 0, &sx1, &sy1);
-                world_to_screen(me, 10000, 0, 0, &sx2, &sy2);
-                DrawLine(sx1, sy1, sx2, sy2);
-		if ((window_width>100) && (window_width<=1000))
-			{
-                	world_to_screen(me, 100, 0, 0, &sx1, &sy1);
-                	DrawText("X", sx1, sy1 + 20);
-			for (no=-20;no<=20;no++)
-				{
-				x_tick = no*100;
-                		world_to_screen(me, x_tick, 0, 0, &sx1, &sy1);
-               			DrawLine(sx1, sy1, sx1, sy1+5);
-                		sprintf(num_str, "%3.0fpx", x_tick);
-                		DrawText(num_str, sx1, sy1 - 5);
-				}
-			}
-		if ((window_width>10) && (window_width<=100))
-			{
-                	world_to_screen(me, 10, 0, 0, &sx1, &sy1);
-                	DrawText("X", sx1, sy1 + 20);
-			for (no=-20;no<=20;no++)
-				{
-				x_tick = no*10;
-                		world_to_screen(me, x_tick, 0, 0, &sx1, &sy1);
-               			DrawLine(sx1, sy1, sx1, sy1+5);
-                		sprintf(num_str, "%2.0fpx", x_tick);
-                		DrawText(num_str, sx1, sy1 - 5);
-				}
-			}
-		if ((window_width>1) && (window_width<=10))
-			{
-                	world_to_screen(me, 1, 0, 0, &sx1, &sy1);
-                	DrawText("X", sx1, sy1 + 20);
-			for (no=-20;no<=20;no++)
-				{
-				x_tick = no*1;
-                		world_to_screen(me, x_tick, 0, 0, &sx1, &sy1);
-               			DrawLine(sx1, sy1, sx1, sy1+5);
-                		sprintf(num_str, "%1.0fpx", x_tick);
-                		DrawText(num_str, sx1, sy1 - 5);
-				}
-			}
-		if ((window_width>0.1) && (window_width<=1))
-			{
-                	world_to_screen_float(me, 0.1, 0, 0, &sx1, &sy1);
-	               	DrawText("X", sx1, sy1 + 20);
-			for (no=-20;no<=20;no++)
-				{
-				x_tick = no*0.1;
-	               		world_to_screen_float(me, x_tick, 0, 0, &sx1, &sy1);
-               			DrawLine(sx1, sy1, sx1, sy1+5);
-                		sprintf(num_str, "%1.1fpx", x_tick);
-                		DrawText(num_str, sx1, sy1 - 5);
-				}
-			}
+{
+    double zoom = me->zoom_factor;
+    double x_min, x_max, y_min, y_max;
+    double step, magnitude, fraction;
+    double tick;
+    int precision;
+    int axis_x, axis_y;
 
-                /* Axe Y (vertical) */
-                world_to_screen(me, 0, -10000, 0, &sx1, &sy1);
-                world_to_screen(me, 0, 10000, 0, &sx2, &sy2);
-                DrawLine(sx1, sy1, sx2, sy2);
- 		if ((window_height>100) && (window_height<=1000))
-			{
-       	        	world_to_screen(me, 0, 100, 0, &sx1, &sy1);
-                	DrawText("Y", sx1 + 5, sy1);
-			for (no=-20;no<=20;no++)
-				{
-				y_tick = no*100;
-                		world_to_screen(me, 0, y_tick, 0, &sx1, &sy1);
-               			DrawLine(sx1, sy1, sx1+5, sy1);
-                		sprintf(num_str, "%3.0fpx", y_tick);
-                		DrawText(num_str, sx1 - 40, sy1);
-				}
-			}
-		if ((window_height>10) && (window_height<=100))
-			{
-       	        	world_to_screen(me, 0, 10, 0, &sx1, &sy1);
-                	DrawText("Y", sx1 + 5, sy1);
-			for (no=-20;no<=20;no++)
-				{
-				y_tick = no*10;
-                		world_to_screen(me, 0, y_tick, 0, &sx1, &sy1);
-               			DrawLine(sx1, sy1, sx1+5, sy1);
-                		sprintf(num_str, "%2.0fpx", y_tick);
-                		DrawText(num_str, sx1 - 35, sy1);
-				}
-			}
-		if ((window_height>1) && (window_height<=10))
-			{
-       	        	world_to_screen(me, 0, 1, 0, &sx1, &sy1);
-                	DrawText("Y", sx1 + 5, sy1);
-			for (no=-20;no<=20;no++)
-				{
-				y_tick = no*1;
-                		world_to_screen(me, 0, y_tick, 0, &sx1, &sy1);
-               			DrawLine(sx1, sy1, sx1+5, sy1);
-                		sprintf(num_str, "%1.0fpx", y_tick);
-                		DrawText(num_str, sx1 - 20, sy1);
-				}
-			}
-		if ((window_height>0.1) && (window_height<=1))
-			{
-       	        	world_to_screen_float(me, 0, 0.1, 0, &sx1, &sy1);
-                	DrawText("Y", sx1 + 5, sy1);
-			for (no=-20;no<=20;no++)
-				{
-				y_tick = no*0.1;
-                		world_to_screen_float(me, 0, y_tick, 0, &sx1, &sy1);
-               			DrawLine(sx1, sy1, sx1+5, sy1);
-                		sprintf(num_str, "%1.1fpx", y_tick);
-                		DrawText(num_str, sx1 - 40, sy1);
-				}
-			}
+    if (zoom <= 0.0) zoom = 1.0;
+
+    /* Coordonnées visibles dans la fenêtre, plan X/Y. */
+    x_min = -me->pan_x / zoom;
+    x_max = (me->draw_area_width - 1 - me->pan_x) / zoom;
+    y_min = me->pan_y / zoom;
+    y_max = (me->draw_area_height - 1 + me->pan_y) / zoom;
+
+    /* Choisir un intervalle agréable : 1, 2 ou 5 × une puissance de 10. */
+    step = 80.0 / zoom;
+    magnitude = pow(10.0, floor(log10(step)));
+    fraction = step / magnitude;
+
+    if (fraction <= 1.0)
+        step = magnitude;
+    else if (fraction <= 2.0)
+        step = 2.0 * magnitude;
+    else if (fraction <= 5.0)
+        step = 5.0 * magnitude;
+    else
+        step = 10.0 * magnitude;
+
+    precision = step >= 1.0 ? 0 :
+                step >= 0.1 ? 1 :
+                step >= 0.01 ? 2 : 3;
+
+    /* Dessiner les axes sur la zone visible. */
+    world_to_screen_float(me, x_min, 0, 0, &sx1, &sy1);
+    world_to_screen_float(me, x_max, 0, 0, &sx2, &sy2);
+    DrawLine(sx1, sy1, sx2, sy2);
+    axis_y = sy1;
+
+    world_to_screen_float(me, 0, y_min, 0, &sx1, &sy1);
+    world_to_screen_float(me, 0, y_max, 0, &sx2, &sy2);
+    DrawLine(sx1, sy1, sx2, sy2);
+    axis_x = sx1;
+
+    /* Graduations et valeurs de l'axe X. */
+    tick = ceil(x_min / step) * step;
+    for (; tick <= x_max; tick += step) {
+        char label[32];
+        world_to_screen_float(me, tick, 0, 0, &sx1, &sy1);
+        DrawLine(sx1, sy1 - 4, sx1, sy1 + 4);
+        snprintf(label, sizeof(label), "%.*fpx", precision, tick);
+        DrawText(label, sx1 - 15, sy1 + 8);
+    }
+
+    /* Graduations et valeurs de l'axe Y. */
+    tick = ceil(y_min / step) * step;
+    for (; tick <= y_max; tick += step) {
+        char label[32];
+        world_to_screen_float(me, 0, tick, 0, &sx1, &sy1);
+        DrawLine(sx1 - 4, sy1, sx1 + 4, sy1);
+        snprintf(label, sizeof(label), "%.*fpx", precision, tick);
+        DrawText(label, sx1 - 42, sy1 - 5);
+    }
+
+    DrawText("X", me->draw_area_width - 20, axis_y - 15);
+    DrawText("Y", axis_x + 8, 10);
+}
                 break;
         }
 
@@ -1564,17 +2265,23 @@ void draw_everything(MyProgram *me)
 
     /* Dessiner les numéros des interconnections (groupes de liens connectés) */
     if (me->show_link_numbers && me->num_links > 0) {
-        int adjacency[MAX_POINTS][MAX_POINTS] = {{0}};
+        int (*adjacency)[MAX_POINTS] = calloc(MAX_POINTS, sizeof *adjacency);
         int visited[MAX_POINTS] = {0};
-        int components[MAX_LINKS][MAX_POINTS];
+        int (*components)[MAX_POINTS] = calloc(MAX_LINKS, sizeof *components);
         int comp_sizes[MAX_LINKS] = {0};
         int num_components = 0;
         int k;
 
+        if (adjacency == NULL || components == NULL) {
+            free(adjacency);
+            free(components);
+        } else {
         /* Construire la matrice d'adjacence */
         for (i = 0; i < me->num_links; i++) {
             int p1 = me->links[i].p1;
             int p2 = me->links[i].p2;
+            if (p1 < 0 || p1 >= me->num_points || p2 < 0 || p2 >= me->num_points)
+                continue;
             adjacency[p1][p2] = 1;
             adjacency[p2][p1] = 1;
         }
@@ -1621,6 +2328,9 @@ void draw_everything(MyProgram *me)
             world_to_screen(me, center_x, center_y, center_z, &sx, &sy);
             sprintf(num_str, "I%d", i+1);
             DrawText(num_str, sx, sy);
+        }
+        free(adjacency);
+        free(components);
         }
     }
 
@@ -1731,6 +2441,35 @@ void draw_everything(MyProgram *me)
         }
     }
 
+    /* Afficher les coordonnées UV aux sommets des panels */
+    if (me->show_u_coordinates || me->show_v_coordinates) {
+        SetColor(BLACK);
+        for (i = 0; i < me->num_panels; i++) {
+            Panel *panel = &me->panels[i];
+            for (j = 0; j < panel->num_points; j++) {
+                int point_idx = panel->points[j];
+                int sx, sy;
+                int text_y = 0;
+                char coordinate_text[48];
+                if (point_idx < 0 || point_idx >= me->num_points ||
+                    !me->points[point_idx].used)
+                    continue;
+                world_to_screen(me, me->points[point_idx].x,
+                                me->points[point_idx].y,
+                                me->points[point_idx].z, &sx, &sy);
+                if (me->show_u_coordinates) {
+                    sprintf(coordinate_text, "U=%.2f", me->points[point_idx].u);
+                    DrawText(coordinate_text, sx + 8, sy + 16);
+                    text_y = 16;
+                }
+                if (me->show_v_coordinates) {
+                    sprintf(coordinate_text, "V=%.2f", me->points[point_idx].v);
+                    DrawText(coordinate_text, sx + 8, sy + text_y + 16);
+                }
+            }
+        }
+    }
+
     /* Dessiner le rectangle de sélection en cours */
     if (me->selecting) {
         int sx1, sy1, sx2, sy2;
@@ -1752,7 +2491,7 @@ void screen_to_world(MyProgram *me, int sx, int sy, int *wx, int *wy, int *wz)
     /* Convertir les coordonnées écran en coordonnées monde (avec zoom et pan) */
     /* en fonction du plan de vue actuel */
     int screen_to_world_x = (int)((sx - me->pan_x) / me->zoom_factor);
-    int screen_to_world_y = (int)((sy - me->pan_y) / me->zoom_factor);
+    int screen_to_world_y = (int)((me->draw_area_height - 1 + me->pan_y - sy) / me->zoom_factor);
 
     switch (me->view_plane) {
         case 1:  /* Normal=X, écran montre Y (horizontal) et Z (vertical) */
@@ -1797,7 +2536,7 @@ void world_to_screen(MyProgram *me, int wx, int wy, int wz, int *sx, int *sy)
     }
 
     *sx = (int)(world_x * me->zoom_factor + me->pan_x);
-    *sy = (int)(world_y * me->zoom_factor + me->pan_y);
+    *sy = (int)(me->draw_area_height - 1 - world_y * me->zoom_factor + me->pan_y);
 }
 
 void world_to_screen_float(MyProgram *me, float wx, float wy, float wz, int *sx, int *sy)
@@ -1823,7 +2562,7 @@ void world_to_screen_float(MyProgram *me, float wx, float wy, float wz, int *sx,
     }
 
     *sx = (int)(world_x * me->zoom_factor + me->pan_x);
-    *sy = (int)(world_y * me->zoom_factor + me->pan_y);
+    *sy = (int)(me->draw_area_height - 1 - world_y * me->zoom_factor + me->pan_y);
 }
 
 /* ===== CALLBACKS POUR LE ZOOM ===== */
@@ -1884,7 +2623,7 @@ void zoom_pixel_m(Widget w, void *data)
     float new_zoom;
 
     /* Demander à l'utilisateur le niveau de zoom désiré */
-    zoom_str = GetString("Desired pixel/m:", "1.0");
+    zoom_str = GetString("Desired pixel/m:", "10");
     if (!zoom_str) {
         printf("Zoom reset cancelled\n");
         return;
@@ -2049,6 +2788,15 @@ void save_file(Widget w, void *data)
     char *filename;
     FILE *fp;
     int i, j;
+    int point_map[MAX_POINTS];
+    int saved_point_count = 0;
+
+    for (i = 0; i < me->num_points; i++) {
+        if (me->points[i].used)
+            point_map[i] = saved_point_count++;
+        else
+            point_map[i] = -1;
+    }
 
     filename = GetString("Filename to save:", me->current_filename);
 
@@ -2068,7 +2816,7 @@ void save_file(Widget w, void *data)
     fprintf(fp, "VIEW_PLANE %d\n", me->view_plane);
 
     /* Sauvegarder les points */
-    fprintf(fp, "POINTS %d\n", me->num_points);
+    fprintf(fp, "POINTS %d\n", saved_point_count);
     for (i = 0; i < me->num_points; i++) {
         if (me->points[i].used) {
             fprintf(fp, "%d %d %d %d %.6f %.6f\n", me->points[i].x, me->points[i].y, me->points[i].z, me->points[i].type,
@@ -2082,7 +2830,8 @@ void save_file(Widget w, void *data)
         fprintf(fp, "%d %d %d", me->panels[i].num_points, me->panels[i].closed, me->panels[i].type);
         /* Sauvegarder les indices des points (numérotation à partir de 1) */
         for (j = 0; j < me->panels[i].num_points; j++) {
-            fprintf(fp, " %d", me->panels[i].points[j] + 1);
+            int point_idx = me->panels[i].points[j];
+            fprintf(fp, " %d", point_map[point_idx] + 1);
         }
         /* Sauvegarder les types des côtés */
         for (j = 0; j < me->panels[i].num_points; j++) {
@@ -2094,7 +2843,8 @@ void save_file(Widget w, void *data)
     /* Sauvegarder les cables */
     fprintf(fp, "CABLES %d\n", me->num_cables);
     for (i = 0; i < me->num_cables; i++) {
-        fprintf(fp, "%d %d %d\n", me->cables[i].p1 + 1, me->cables[i].p2 + 1, me->cables[i].type);
+        fprintf(fp, "%d %d %d\n", point_map[me->cables[i].p1] + 1,
+                point_map[me->cables[i].p2] + 1, me->cables[i].type);
     }
 
     /* Trouver et sauvegarder les interconnections (composantes connexes) */
@@ -2150,7 +2900,7 @@ void save_file(Widget w, void *data)
         for (i = 0; i < num_components; i++) {
             fprintf(fp, "%d", comp_sizes[i]);
             for (j = 0; j < comp_sizes[i]; j++) {
-                fprintf(fp, " %d", components[i][j] + 1);
+                fprintf(fp, " %d", point_map[components[i][j]] + 1);
             }
             fprintf(fp, "\n");
         }
@@ -2517,12 +3267,460 @@ skip_don_details:
     free(filename);
 }
 
+#define MAX_DON_CABLE_IDS 2048
+
+static int don_contains_ci(const char *text, const char *needle)
+{
+    size_t needle_len = strlen(needle);
+    const char *p;
+    for (p = text; *p; p++)
+        if (strncasecmp(p, needle, needle_len) == 0) return TRUE;
+    return FALSE;
+}
+
+static int don_read_colon_int(const char *line, int *value)
+{
+    const char *colon = strchr(line, ':');
+    return colon != NULL && sscanf(colon + 1, "%d", value) == 1;
+}
+
+static int don_number_from_token(const char *token, int *value)
+{
+    const char *p = token;
+    char *end;
+    long parsed;
+    while (*p && !isdigit((unsigned char)*p) && *p != '-') p++;
+    if (!*p) return FALSE;
+    parsed = strtol(p, &end, 10);
+    if (end == p || parsed < -2147483647L - 1 || parsed > 2147483647L) return FALSE;
+    *value = (int)parsed;
+    return TRUE;
+}
+
+static int don_next_integer(char **saveptr, int *value)
+{
+    char *token = strtok_r(NULL, " \t\r\n", saveptr);
+    while (token != NULL) {
+        if (don_number_from_token(token, value)) return TRUE;
+        token = strtok_r(NULL, " \t\r\n", saveptr);
+    }
+    return FALSE;
+}
+
+static int don_find_or_add_point(MyProgram *me, double x, double y, double z,
+                                double u, double v, int type)
+{
+    int i;
+    int px = (int)lrint(x * me->zoom_pixel_m);
+    int py = (int)lrint(y * me->zoom_pixel_m);
+    int pz = (int)lrint(z * me->zoom_pixel_m);
+
+    for (i = 0; i < me->num_points; i++) {
+        if (me->points[i].used && me->points[i].x == px &&
+            me->points[i].y == py && me->points[i].z == pz)
+            return i;
+    }
+    if (me->num_points >= MAX_POINTS) return -1;
+
+    i = me->num_points++;
+    me->points[i].x = px;
+    me->points[i].y = py;
+    me->points[i].z = pz;
+    me->points[i].u = u;
+    me->points[i].v = v;
+    me->points[i].type = type > 0 ? type : 1;
+    me->points[i].used = TRUE;
+    me->points[i].selected = FALSE;
+    return i;
+}
+
+static int don_resolve_node(char kind, int entity, int node,
+                            int panel_map[MAX_PANELS],
+                            int panel_nodes[MAX_PANELS][50],
+                            int cable_nodes[MAX_DON_CABLE_IDS][2])
+{
+    if (entity < 1 || node < 1) return -1;
+    if ((kind == 'p' || kind == 'P') && entity <= MAX_PANELS && node <= 50) {
+        int panel_idx = panel_map[entity - 1];
+        if (panel_idx >= 0) return panel_nodes[entity - 1][node - 1];
+    } else if ((kind == 'e' || kind == 'E') &&
+               entity < MAX_DON_CABLE_IDS && node <= 2) {
+        return cable_nodes[entity][node - 1];
+    }
+    return -1;
+}
+
+static int don_parse_interconnection(char *line, int panel_map[MAX_PANELS],
+                                     int panel_nodes[MAX_PANELS][50],
+                                     int cable_nodes[MAX_DON_CABLE_IDS][2],
+                                     int *points, int capacity)
+{
+    char *saveptr = NULL;
+    char *token = strtok_r(line, " \t\r\n", &saveptr);
+    int node_count = -1, count = 0;
+
+    while (token != NULL && !don_contains_ci(token, "nb_pt"))
+        token = strtok_r(NULL, " \t\r\n", &saveptr);
+    if (token == NULL) return 0;
+    if (!don_number_from_token(token, &node_count) &&
+        !don_next_integer(&saveptr, &node_count)) return 0;
+
+    while (count < node_count && count < capacity) {
+        char kind;
+        int entity, node, point_idx;
+        token = strtok_r(NULL, " \t\r\n", &saveptr);
+        while (token != NULL &&
+               !((token[0] == 'p' || token[0] == 'P' || token[0] == 'e' || token[0] == 'E') &&
+                 strchr(token, ':') != NULL))
+            token = strtok_r(NULL, " \t\r\n", &saveptr);
+        if (token == NULL) break;
+        kind = (char)tolower((unsigned char)token[0]);
+        if (!don_number_from_token(token, &entity) &&
+            !don_next_integer(&saveptr, &entity)) break;
+
+        token = strtok_r(NULL, " \t\r\n", &saveptr);
+        while (token != NULL && !don_contains_ci(token, "nd"))
+            token = strtok_r(NULL, " \t\r\n", &saveptr);
+        if (token == NULL) break;
+        if (!don_number_from_token(token, &node) &&
+            !don_next_integer(&saveptr, &node)) break;
+
+        point_idx = don_resolve_node(kind, entity, node, panel_map,
+                                     panel_nodes, cable_nodes);
+        if (point_idx >= 0) points[count++] = point_idx;
+    }
+    return count;
+}
+
+static int load_don_file(const char *filename, MyProgram *me)
+{
+    FILE *fp = fopen(filename, "r");
+    char line[8192];
+    int panel_map[MAX_PANELS];
+    int panel_nodes[MAX_PANELS][50];
+    int cable_nodes[MAX_DON_CABLE_IDS][2];
+    int current_panel = -1, current_cable = -1;
+    int i, j, imported_panels = 0, imported_cables = 0;
+    int imported_link_groups = 0, truncated = FALSE;
+
+    if (!fp) {
+        printf("Error: cannot open file %s\n", filename);
+        return FALSE;
+    }
+
+    me->num_points = me->num_panels = me->num_cables = me->num_links = 0;
+    me->current_poly = -1;
+    me->temp_point = -1;
+    for (i = 0; i < MAX_POINTS; i++) {
+        me->points[i].used = FALSE;
+        me->points[i].selected = FALSE;
+    }
+    for (i = 0; i < MAX_PANELS; i++) {
+        panel_map[i] = -1;
+        for (j = 0; j < 50; j++) panel_nodes[i][j] = -1;
+    }
+    for (i = 0; i < MAX_DON_CABLE_IDS; i++)
+        cable_nodes[i][0] = cable_nodes[i][1] = -1;
+
+    while (fgets(line, sizeof(line), fp)) {
+        int file_id;
+        if (don_contains_ci(line, "design in the plane normal to axis")) {
+            if (don_read_colon_int(line, &me->view_plane) &&
+                (me->view_plane < 1 || me->view_plane > 3)) me->view_plane = 3;
+            continue;
+        }
+        if (don_contains_ci(line, "hexagonal panels number")) continue;
+
+        if (don_contains_ci(line, "Panel:") && sscanf(strchr(line, ':') + 1, "%d", &file_id) == 1) {
+            int node_count = -1;
+            Panel *panel = NULL;
+            current_panel = -1;
+            current_cable = -1;
+            while (fgets(line, sizeof(line), fp)) {
+                if (don_contains_ci(line, "number of nodes around")) {
+                    don_read_colon_int(line, &node_count);
+                    break;
+                }
+                if (don_contains_ci(line, "Cables number") || don_contains_ci(line, "Panel:")) break;
+            }
+            if (node_count < 0) continue;
+            if (node_count > 50) {
+                truncated = TRUE;
+                node_count = 50;
+            }
+            if (file_id >= 1 && file_id <= MAX_PANELS && me->num_panels < MAX_PANELS) {
+                current_panel = me->num_panels++;
+                panel_map[file_id - 1] = current_panel;
+                panel = &me->panels[current_panel];
+                memset(panel, 0, sizeof(*panel));
+                panel->closed = TRUE;
+                panel->type = 1;
+                panel->T_stiffness = 25000;
+                panel->length = 0.4;
+                panel->vol_mass = 1025;
+                panel->diameter = 0.0028;
+                panel->meshing_step = 10;
+                panel->meshing_type = 2;
+            } else {
+                truncated = TRUE;
+            }
+
+            for (j = 0; j < node_count; j++) {
+                int node_id, type = 1, edge_type = 1, fields = 0, point_idx;
+                double x, y, z, u = 0.0, v = 0.0;
+                do {
+                    if (!fgets(line, sizeof(line), fp)) break;
+                    fields = sscanf(line, "%d %lf %lf %lf %lf %lf %d %d",
+                                    &node_id, &x, &y, &z, &u, &v, &type, &edge_type);
+                } while (fields < 4);
+                if (feof(fp) && fields < 4) break;
+                if (fields < 6) {
+                    switch (me->view_plane) {
+                        case 1: u = y; v = z; break;
+                        case 2: u = z; v = x; break;
+                        default: u = x; v = y; break;
+                    }
+                }
+                point_idx = don_find_or_add_point(me, x, y, z, u, v, type);
+                if (panel != NULL && point_idx >= 0 && panel->num_points < 50) {
+                    int slot = node_id >= 1 && node_id <= 50 ? node_id - 1 : j;
+                    panel->points[panel->num_points] = point_idx;
+                    panel->edge_types[panel->num_points] = edge_type > 0 ? edge_type : 1;
+                    panel->num_points++;
+                    if (file_id <= MAX_PANELS) panel_nodes[file_id - 1][slot] = point_idx;
+                } else if (point_idx < 0) {
+                    truncated = TRUE;
+                }
+            }
+            if (panel != NULL && panel->num_points < 3) panel->closed = FALSE;
+            imported_panels++;
+            continue;
+        }
+
+        if (don_contains_ci(line, "Cables number")) {
+            current_panel = -1;
+            continue;
+        }
+        if (don_contains_ci(line, "Cable:") && sscanf(strchr(line, ':') + 1, "%d", &file_id) == 1) {
+            double xyz[2][3];
+            int endpoint_type[2] = {1, 1};
+            int endpoint_id[2] = {1, 2};
+            int endpoints_read = 0;
+            Cable *cable = NULL;
+            current_panel = -1;
+            current_cable = -1;
+            while (endpoints_read < 2 && fgets(line, sizeof(line), fp)) {
+                int id, type = 1;
+                double x, y, z;
+                if (sscanf(line, "%d %lf %lf %lf %d", &id, &x, &y, &z, &type) >= 4) {
+                    endpoint_id[endpoints_read] = id;
+                    xyz[endpoints_read][0] = x;
+                    xyz[endpoints_read][1] = y;
+                    xyz[endpoints_read][2] = z;
+                    endpoint_type[endpoints_read] = type;
+                    endpoints_read++;
+                }
+            }
+            if (endpoints_read < 2) continue;
+            if (me->num_cables < MAX_CABLES) {
+                current_cable = me->num_cables++;
+                cable = &me->cables[current_cable];
+                {
+                    double uv[2][2];
+                    for (i = 0; i < 2; i++) {
+                        switch (me->view_plane) {
+                            case 1: uv[i][0] = xyz[i][1]; uv[i][1] = xyz[i][2]; break;
+                            case 2: uv[i][0] = xyz[i][2]; uv[i][1] = xyz[i][0]; break;
+                            default: uv[i][0] = xyz[i][0]; uv[i][1] = xyz[i][1]; break;
+                        }
+                    }
+                    cable->p1 = don_find_or_add_point(me, xyz[0][0], xyz[0][1], xyz[0][2],
+                                                       uv[0][0], uv[0][1], endpoint_type[0]);
+                    cable->p2 = don_find_or_add_point(me, xyz[1][0], xyz[1][1], xyz[1][2],
+                                                       uv[1][0], uv[1][1], endpoint_type[1]);
+                }
+                cable->type = 1;
+                if (cable->p1 < 0 || cable->p2 < 0) {
+                    me->num_cables--;
+                    current_cable = -1;
+                    truncated = TRUE;
+                } else {
+                    if (file_id > 0 && file_id < MAX_DON_CABLE_IDS) {
+                        for (i = 0; i < 2; i++) {
+                            int slot = endpoint_id[i] >= 1 && endpoint_id[i] <= 2 ? endpoint_id[i] - 1 : i;
+                            cable_nodes[file_id][slot] = i == 0 ? cable->p1 : cable->p2;
+                        }
+                    }
+                }
+            } else {
+                truncated = TRUE;
+            }
+            imported_cables++;
+            continue;
+        }
+
+        /* Format compact historique : E : id D : n1 x1 y1 z1 type1 n2 x2 y2 z2 type2 */
+        if (don_contains_ci(line, "E :")) {
+            int element_id, endpoint_id[2], endpoint_type[2];
+            double xyz[2][3];
+            int fields = sscanf(line, " E : %d D : %d %lf %lf %lf %d %d %lf %lf %lf %d",
+                                &element_id, &endpoint_id[0],
+                                &xyz[0][0], &xyz[0][1], &xyz[0][2], &endpoint_type[0],
+                                &endpoint_id[1], &xyz[1][0], &xyz[1][1], &xyz[1][2],
+                                &endpoint_type[1]);
+            if (fields == 11) {
+                current_panel = -1;
+                current_cable = -1;
+                if (me->num_cables < MAX_CABLES) {
+                    Cable *cable = &me->cables[me->num_cables];
+                    double uv[2][2];
+                    for (i = 0; i < 2; i++) {
+                        switch (me->view_plane) {
+                            case 1: uv[i][0] = xyz[i][1]; uv[i][1] = xyz[i][2]; break;
+                            case 2: uv[i][0] = xyz[i][2]; uv[i][1] = xyz[i][0]; break;
+                            default: uv[i][0] = xyz[i][0]; uv[i][1] = xyz[i][1]; break;
+                        }
+                    }
+                    cable->p1 = don_find_or_add_point(me, xyz[0][0], xyz[0][1], xyz[0][2],
+                                                       uv[0][0], uv[0][1], endpoint_type[0]);
+                    cable->p2 = don_find_or_add_point(me, xyz[1][0], xyz[1][1], xyz[1][2],
+                                                       uv[1][0], uv[1][1], endpoint_type[1]);
+                    cable->type = 1;
+                    if (cable->p1 >= 0 && cable->p2 >= 0) {
+                        current_cable = me->num_cables++;
+                        if (element_id > 0 && element_id < MAX_DON_CABLE_IDS) {
+                            for (i = 0; i < 2; i++) {
+                                int slot = endpoint_id[i] >= 1 && endpoint_id[i] <= 2 ?
+                                           endpoint_id[i] - 1 : i;
+                                cable_nodes[element_id][slot] = i == 0 ? cable->p1 : cable->p2;
+                            }
+                        }
+                    } else {
+                        truncated = TRUE;
+                    }
+                } else {
+                    truncated = TRUE;
+                }
+                imported_cables++;
+            }
+            continue;
+        }
+
+        if (don_contains_ci(line, "Type of internal nodes")) {
+            int value;
+            if (don_read_colon_int(line, &value) && value > 0) {
+                if (current_panel >= 0) me->panels[current_panel].type = value;
+                else if (current_cable >= 0) me->cables[current_cable].type = value;
+            }
+            continue;
+        }
+
+        if (don_contains_ci(line, "links number")) {
+            int group_count = 0;
+            don_read_colon_int(line, &group_count);
+            current_panel = current_cable = -1;
+            for (i = 0; i < group_count; i++) {
+                int group_points[MAX_POINTS];
+                int count, k;
+                if (!fgets(line, sizeof(line), fp)) break;
+                while (line[0] == '\n' || line[0] == '\r') {
+                    if (!fgets(line, sizeof(line), fp)) break;
+                }
+                count = don_parse_interconnection(line, panel_map, panel_nodes,
+                                                   cable_nodes, group_points, MAX_POINTS);
+                for (k = 1; k < count; k++) {
+                    if (group_points[k - 1] == group_points[k]) continue;
+                    if (me->num_links < MAX_LINKS) {
+                        me->links[me->num_links].p1 = group_points[k - 1];
+                        me->links[me->num_links].p2 = group_points[k];
+                        me->num_links++;
+                    } else {
+                        truncated = TRUE;
+                    }
+                }
+                imported_link_groups++;
+            }
+            break;
+        }
+    }
+
+    fclose(fp);
+    strncpy(me->current_filename, filename, sizeof(me->current_filename) - 1);
+    me->current_filename[sizeof(me->current_filename) - 1] = '\0';
+    printf("File loaded: %s\n", filename);
+    printf("  Points: %d, Panels: %d, Cables: %d, Links: %d (%d interconnection groups)\n",
+           me->num_points, me->num_panels, me->num_cables, me->num_links,
+           imported_link_groups);
+    if (truncated || imported_panels > MAX_PANELS || imported_cables > MAX_CABLES)
+        printf("Warning: some .don geometry exceeded Gengis capacity and was omitted\n");
+    return TRUE;
+}
+
+static void fit_loaded_structure(MyProgram *me)
+{
+    double min_x = 0.0, max_x = 0.0, min_y = 0.0, max_y = 0.0;
+    double span_x, span_y, center_x, center_y, scale_x, scale_y;
+    int width = me->draw_area_width;
+    int height = me->draw_area_height;
+    int found = FALSE;
+
+    if (width <= 0 || height <= 0) return;
+
+    for (int i = 0; i < me->num_points; i++) {
+        double x, y;
+        if (!me->points[i].used) continue;
+
+        switch (me->view_plane) {
+            case 1: x = me->points[i].y; y = me->points[i].z; break;
+            case 2: x = me->points[i].z; y = me->points[i].x; break;
+            default: x = me->points[i].x; y = me->points[i].y; break;
+        }
+
+        if (!found) {
+            min_x = max_x = x;
+            min_y = max_y = y;
+            found = TRUE;
+        } else {
+            if (x < min_x) min_x = x;
+            if (x > max_x) max_x = x;
+            if (y < min_y) min_y = y;
+            if (y > max_y) max_y = y;
+        }
+    }
+
+    if (!found) return;
+
+    span_x = max_x - min_x;
+    span_y = max_y - min_y;
+    if (span_x < 1.0) span_x = 1.0;
+    if (span_y < 1.0) span_y = 1.0;
+
+    /* Laisser environ 10 % de marge autour de la structure. */
+    scale_x = width * 0.8 / span_x;
+    scale_y = height * 0.8 / span_y;
+    me->zoom_factor = (float)(scale_x < scale_y ? scale_x : scale_y);
+
+    center_x = (min_x + max_x) / 2.0;
+    center_y = (min_y + max_y) / 2.0;
+    me->pan_x = (int)lrint((width - 1) / 2.0 -
+                           center_x * me->zoom_factor);
+    me->pan_y = (int)lrint(center_y * me->zoom_factor -
+                           (height - 1) / 2.0);
+}
+
 /* Fonction auxiliaire pour charger un fichier spécifique */
 void load_specific_file(char *filename, MyProgram *me)
 {
     FILE *fp;
     char line[256];
     int i, j, n;
+    const char *extension = strrchr(filename, '.');
+
+    if (extension != NULL && strcasecmp(extension, ".don") == 0) {
+        if (load_don_file(filename, me))
+            fit_loaded_structure(me);
+        return;
+    }
 
     fp = fopen(filename, "r");
     if (!fp) {
@@ -2708,7 +3906,9 @@ void load_specific_file(char *filename, MyProgram *me)
     printf("File loaded: %s\n", filename);
     printf("  Points: %d, Panels: %d, Cables: %d, Links: %d\n",
            me->num_points, me->num_panels, me->num_cables, me->num_links);
-
+           
+    fit_loaded_structure(me);
+    
     /* Redessiner */
         /* Redraw handled by gtk_widget_queue_draw in gtk3_main.c */
 }
