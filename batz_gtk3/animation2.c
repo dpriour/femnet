@@ -356,6 +356,10 @@ void animation2(int code_video)
 					}
 				if (Structure.free_surface == 1)
 					{
+					TraceSegment(BLACK, surface_fond[1][1], surface_fond[2][1], surface_fond[1][2], surface_fond[2][2]);
+					TraceSegment(BLACK, surface_fond[1][2], surface_fond[2][2], surface_fond[1][3], surface_fond[2][3]);
+					TraceSegment(BLACK, surface_fond[1][3], surface_fond[2][3], surface_fond[1][4], surface_fond[2][4]);
+					TraceSegment(BLACK, surface_fond[1][4], surface_fond[2][4], surface_fond[1][1], surface_fond[2][1]);
 					for (no=1;no<=Houle.nb_point-1;no=no+2)
 						{ 
 						/*trace des barres transversales*/
@@ -401,7 +405,7 @@ void animation2(int code_video)
 							u2 = ((float) Surface[pa].lon[4] + (float) Surface[pa].lon[3]) / periode_fils; 	
 							u3 = ((float) Surface[pa].lon[6] + (float) Surface[pa].lon[5]) / periode_fils;
 							u12 = fabsf(u2-u1);	u23 = fabsf(u3-u2);	u31 = fabsf(u1-u3);
-//exit(0);
+
 							if ((u12 >= u23) && (u12 >= u31))
 								{
 								/*vertex(b) = 3 start(a) = 1 remain(c) = 2*/				
