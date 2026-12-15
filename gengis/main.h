@@ -49,6 +49,9 @@ typedef struct {
     int closed;
     int type;            /* type du panele (par défaut 1) */
     int edge_types[50];  /* type de chaque côté du panele (par défaut 1) */
+    double don_u[50];    /* coordonnées U propres à chaque sommet dans un fichier .don */
+    double don_v[50];    /* coordonnées V propres à chaque sommet dans un fichier .don */
+    int don_uv_loaded;
     double T_stiffness;
     double C_stiffness;
     double MOS;
@@ -66,6 +69,14 @@ typedef struct {
 typedef struct {
     int p1, p2;          /* indices des deux points */
     int type;            /* type du cable (par défaut 1) */
+    double T_stiffness;
+    double C_stiffness;
+    double length;
+    double vol_mass;
+    double diameter;
+    double cd;
+    double f;
+    int bars_number;
 } Cable;
 
 /* Structure pour un lien */
@@ -81,6 +92,7 @@ typedef struct {
     int num_panels;
     Cable cables[MAX_CABLES];
     int num_cables;
+
     Link links[MAX_LINKS];
     int num_links;
 } UndoState;
@@ -95,6 +107,11 @@ typedef struct {
 
     Cable cables[MAX_CABLES];
     int num_cables;
+
+    /* Partie des paramètres .don non gérée par Gengis, conservée à l'identique. */
+    char *don_environment;
+    char *don_sliding_cables;
+    char *don_node_types;
 
     Link links[MAX_LINKS];
     int num_links;

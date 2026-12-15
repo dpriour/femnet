@@ -1263,6 +1263,7 @@ void button_down(Widget w, int button, int x, int y, void *data)
             me->current_poly = me->num_panels;
             me->panels[me->current_poly].num_points = 0;
             me->panels[me->current_poly].closed = FALSE;
+            me->panels[me->current_poly].don_uv_loaded = FALSE;
             me->panels[me->current_poly].type = 1;  /* Type par défaut */
             me->panels[me->current_poly].T_stiffness = 25000;  /* T_stiffness par défaut */
             me->panels[me->current_poly].C_stiffness = 0;  /* C_stiffness par défaut */
@@ -1321,7 +1322,6 @@ void button_down(Widget w, int button, int x, int y, void *data)
                 me->current_poly = -1;
                 printf("Panel closed\n");
                                 /* Redraw handled by gtk_widget_queue_draw in gtk3_main.c */
-                me->current_mode = 0;
 
                 return;
             }
@@ -1363,6 +1363,14 @@ void button_down(Widget w, int button, int x, int y, void *data)
                 me->cables[me->num_cables].p1 = me->temp_point;
                 me->cables[me->num_cables].p2 = point_idx;
                 me->cables[me->num_cables].type = 1;  /* Type par défaut */
+                me->cables[me->num_cables].T_stiffness = 62000000;
+                me->cables[me->num_cables].C_stiffness = 1;
+                me->cables[me->num_cables].length = 200;
+                me->cables[me->num_cables].vol_mass = 4800;
+                me->cables[me->num_cables].diameter = 0.026;
+                me->cables[me->num_cables].cd = 1.8;
+                me->cables[me->num_cables].f = 0.08;
+                me->cables[me->num_cables].bars_number = 9;
                 me->num_cables++;
                 printf("Cable created\n");
             }
@@ -2954,60 +2962,57 @@ void save_file(Widget w, void *data)
                             (double)(me->points[pt_idx].x/me->zoom_pixel_m),
                             (double)(me->points[pt_idx].y/me->zoom_pixel_m),
                             (double)(me->points[pt_idx].z/me->zoom_pixel_m),
-                            me->points[pt_idx].u,
-                            me->points[pt_idx].v,
+                            me->panels[panel_num].don_uv_loaded ?
+                                me->panels[panel_num].don_u[node_num] : me->points[pt_idx].u,
+                            me->panels[panel_num].don_uv_loaded ?
+                                me->panels[panel_num].don_v[node_num] : me->points[pt_idx].v,
                             me->points[pt_idx].type,
                             me->panels[panel_num].edge_types[node_num]);
                 }
 
                 /* Écrire les paramètres physiques du panneau */
-                fprintf(fp_don, "Traction stiffness (N):			25000.000000\n");
-                fprintf(fp_don, "Compression stiffness (N):		1.000000\n");
-                fprintf(fp_don, "Mesh opening stiffness (N.m/rad):	0.000000\n");
-                fprintf(fp_don, "Unstretched length (m):			0.400000\n");
-                fprintf(fp_don, "Volumic mass (kg/m3):			1025.000000\n");
-                fprintf(fp_don, "Hydrodynamic diameter (m):		0.002800\n");
-                fprintf(fp_don, "Knot size (m):				0.000000\n");
-                fprintf(fp_don, "Normal Cd:				1.200000\n");
-                fprintf(fp_don, "Tangential Cd:				0.080000\n");
-                fprintf(fp_don, "Meshing step (m):			3.000000\n");
-                fprintf(fp_don, "Type of internal nodes:			%d\n", me->panels[panel_num].type);
-                fprintf(fp_don, "Meshing type:				2\n\n");
+                fprintf(fp_don, "Traction stiffness (N):\t\t\t%.6f\n", me->panels[panel_num].T_stiffness);
+                fprintf(fp_don, "Compression stiffness (N):\t\t%.6f\n", me->panels[panel_num].C_stiffness);
+                fprintf(fp_don, "Mesh opening stiffness (N.m/rad):\t%.6f\n", me->panels[panel_num].MOS);
+                fprintf(fp_don, "Unstretched length (m):\t\t\t%.6f\n", me->panels[panel_num].length);
+                fprintf(fp_don, "Volumic mass (kg/m3):\t\t\t%.6f\n", me->panels[panel_num].vol_mass);
+                fprintf(fp_don, "Hydrodynamic diameter (m):\t\t%.6f\n", me->panels[panel_num].diameter);
+                fprintf(fp_don, "Knot size (m):\t\t\t\t%.6f\n", me->panels[panel_num].knot_size);
+                fprintf(fp_don, "Normal Cd:\t\t\t\t%.6f\n", me->panels[panel_num].cd);
+                fprintf(fp_don, "Tangential Cd:\t\t\t\t%.6f\n", me->panels[panel_num].f);
+                fprintf(fp_don, "Meshing step (m):\t\t\t%.6f\n", me->panels[panel_num].meshing_step);
+                fprintf(fp_don, "Type of internal nodes:\t\t\t%d\n", me->panels[panel_num].type);
+                fprintf(fp_don, "Meshing type:\t\t\t\t%d\n\n", me->panels[panel_num].meshing_type);
             }
 
             /* Écrire les informations sur les panneaux hexagonaux et les câbles */
             fprintf(fp_don, "hexagonal panels number: 0\n\n");
             fprintf(fp_don, "Cables number: %d\n\n", me->num_cables);
-
-            /* Écrire les informations pour chaque cable (câble) */
             for (i = 0; i < me->num_cables; i++) {
                 int p1_idx = me->cables[i].p1;
                 int p2_idx = me->cables[i].p2;
-
                 fprintf(fp_don, "Cable: %d\n", i + 1);
                 fprintf(fp_don, "Extremities no x y z type:\n");
                 fprintf(fp_don, "1  %f  %f  %f  %d\n",
                         (double)(me->points[p1_idx].x/me->zoom_pixel_m),
                         (double)(me->points[p1_idx].y/me->zoom_pixel_m),
-                        (double)(me->points[p1_idx].z/me->zoom_pixel_m),
-                        me->points[p1_idx].type);
+                        (double)(me->points[p1_idx].z/me->zoom_pixel_m), me->points[p1_idx].type);
                 fprintf(fp_don, "2  %f  %f  %f  %d\n",
                         (double)(me->points[p2_idx].x/me->zoom_pixel_m),
                         (double)(me->points[p2_idx].y/me->zoom_pixel_m),
-                        (double)(me->points[p2_idx].z/me->zoom_pixel_m),
-                        me->points[p2_idx].type);
-                fprintf(fp_don, "Traction stiffness (N):		62000000.000000\n");
-                fprintf(fp_don, "Compression stiffness (N):	1.000000\n");
-                fprintf(fp_don, "Unstretched length (m):		200.000000\n");
-                fprintf(fp_don, "Volumic mass (kg/m3):		4800.000000\n");
-                fprintf(fp_don, "Hydrodynamic diameter (m):	0.026000\n");
-                fprintf(fp_don, "Normal Cd:			1.800000\n");
-                fprintf(fp_don, "Tangential Cd:			0.080000\n");
-                fprintf(fp_don, "Bars number:			9\n");
-                fprintf(fp_don, "Type of internal nodes:		%d\n\n", me->cables[i].type);
+                        (double)(me->points[p2_idx].z/me->zoom_pixel_m), me->points[p2_idx].type);
+                fprintf(fp_don, "Traction stiffness (N):\t\t%.6f\n", me->cables[i].T_stiffness);
+                fprintf(fp_don, "Compression stiffness (N):\t%.6f\n", me->cables[i].C_stiffness);
+                fprintf(fp_don, "Unstretched length (m):\t\t%.6f\n", me->cables[i].length);
+                fprintf(fp_don, "Volumic mass (kg/m3):\t\t%.6f\n", me->cables[i].vol_mass);
+                fprintf(fp_don, "Hydrodynamic diameter (m):\t%.6f\n", me->cables[i].diameter);
+                fprintf(fp_don, "Normal Cd:\t\t\t%.6f\n", me->cables[i].cd);
+                fprintf(fp_don, "Tangential Cd:\t\t%.6f\n", me->cables[i].f);
+                fprintf(fp_don, "Bars number:\t\t\t%d\n", me->cables[i].bars_number);
+                fprintf(fp_don, "Type of internal nodes:\t\t%d\n\n", me->cables[i].type);
             }
 
-            /* Calculer le nombre d'interconnections (composantes connexes) */
+                        /* Calculer le nombre d'interconnections (composantes connexes) */
             int num_interconnections = 0;
             if (me->num_links > 0) {
                 int (*adjacency)[MAX_POINTS] = calloc(MAX_POINTS, sizeof(int[MAX_POINTS]));
@@ -3060,7 +3065,10 @@ void save_file(Widget w, void *data)
 
 skip_don_interconnections:
             /* Écrire les informations sur les câbles coulissants et les liens */
-            fprintf(fp_don, "Sliding cables number: 0\n\n");
+            if (me->don_sliding_cables != NULL)
+                fputs(me->don_sliding_cables, fp_don);
+            else
+                fprintf(fp_don, "Sliding cables number: 0\n\n");
             fprintf(fp_don, "links number: %d\n", num_interconnections);
 
             /* Écrire les détails de chaque interconnexion */
@@ -3178,7 +3186,11 @@ skip_don_details:
                 }
             }
 
-            /* Écrire le nombre de types de nœuds */
+            /* Garder les définitions de types du fichier .don chargé. */
+            if (me->don_node_types != NULL) {
+                fputs(me->don_node_types, fp_don);
+            } else {
+            /* Valeurs initiales pour une structure créée dans Gengis. */
             fprintf(fp_don, "\nNumber of types of nodes: %d\n\n", max_node_type);
 
             /* Écrire les informations pour chaque type de nœud */
@@ -3195,7 +3207,13 @@ skip_don_details:
                 fprintf(fp_don, "Symetry X,Y,Z:			0  0  0\n\n");
             }
 
-            /* Écrire l'environnement numérique et les paramètres */
+            }
+
+            /* Garder les réglages de simulation du .don chargé, s'ils existent. */
+            if (me->don_environment != NULL) {
+                fputs(me->don_environment, fp_don);
+            } else {
+            /* Valeurs initiales pour une structure créée sans fichier .don. */
             fprintf(fp_don, "NUMERIC ENVIRONMENT\n");
             fprintf(fp_don, "Divisor (s):						0.000050\n");
             fprintf(fp_don, "Convergence threshold (N):				0.0100000\n");
@@ -3249,6 +3267,7 @@ skip_don_details:
             fprintf(fp_don, "input Auto_convergence\n");
             fprintf(fp_don, "input convergence_parameters 1 10 100000000000\n");
             fprintf(fp_don, "input link 0.5\n");
+            }
 
             fclose(fp_don);
             printf("DON file saved: %s\n", don_filename);
@@ -3282,6 +3301,128 @@ static int don_read_colon_int(const char *line, int *value)
 {
     const char *colon = strchr(line, ':');
     return colon != NULL && sscanf(colon + 1, "%d", value) == 1;
+}
+
+static int don_read_colon_double(const char *line, double *value)
+{
+    const char *colon = strchr(line, ':');
+    return colon != NULL && sscanf(colon + 1, "%lf", value) == 1;
+}
+
+static char *don_capture_environment(const char *filename)
+{
+    FILE *fp = fopen(filename, "r");
+    char line[8192];
+    long section_start = -1, file_size;
+    char *contents;
+
+    if (!fp) return NULL;
+    while (1) {
+        long line_start = ftell(fp);
+        if (!fgets(line, sizeof(line), fp)) break;
+        if (don_contains_ci(line, "NUMERIC ENVIRONMENT")) {
+            section_start = line_start;
+            break;
+        }
+    }
+    if (section_start < 0 || fseek(fp, 0, SEEK_END) != 0 ||
+        (file_size = ftell(fp)) < section_start ||
+        fseek(fp, section_start, SEEK_SET) != 0) {
+        fclose(fp);
+        return NULL;
+    }
+    contents = malloc((size_t)(file_size - section_start) + 1);
+    if (!contents) {
+        fclose(fp);
+        return NULL;
+    }
+    if (fread(contents, 1, (size_t)(file_size - section_start), fp) !=
+        (size_t)(file_size - section_start)) {
+        free(contents);
+        fclose(fp);
+        return NULL;
+    }
+    contents[file_size - section_start] = '\0';
+    fclose(fp);
+    return contents;
+}
+
+static char *don_capture_sliding_cables(const char *filename)
+{
+    FILE *fp = fopen(filename, "r");
+    char line[8192];
+    long section_start = -1, section_end = -1;
+    char *contents;
+    size_t section_size;
+
+    if (!fp) return NULL;
+    while (1) {
+        long line_start = ftell(fp);
+        if (!fgets(line, sizeof(line), fp)) break;
+        if (section_start < 0 && don_contains_ci(line, "Sliding cables number"))
+            section_start = line_start;
+        else if (section_start >= 0 && don_contains_ci(line, "links number")) {
+            section_end = line_start;
+            break;
+        }
+    }
+    if (section_start < 0) {
+        fclose(fp);
+        return NULL;
+    }
+    if (section_end < 0) {
+        if (fseek(fp, 0, SEEK_END) != 0 || (section_end = ftell(fp)) < section_start) {
+            fclose(fp);
+            return NULL;
+        }
+    }
+    section_size = (size_t)(section_end - section_start);
+    contents = malloc(section_size + 1);
+    if (!contents || fseek(fp, section_start, SEEK_SET) != 0 ||
+        fread(contents, 1, section_size, fp) != section_size) {
+        free(contents);
+        fclose(fp);
+        return NULL;
+    }
+    contents[section_size] = '\0';
+    fclose(fp);
+    return contents;
+}
+
+static char *don_capture_node_types(const char *filename)
+{
+    FILE *fp = fopen(filename, "r");
+    char line[8192];
+    long section_start = -1, section_end = -1;
+    char *contents;
+    size_t section_size;
+
+    if (!fp) return NULL;
+    while (1) {
+        long line_start = ftell(fp);
+        if (!fgets(line, sizeof(line), fp)) break;
+        if (section_start < 0 && don_contains_ci(line, "Number of types of nodes"))
+            section_start = line_start;
+        else if (section_start >= 0 && don_contains_ci(line, "NUMERIC ENVIRONMENT")) {
+            section_end = line_start;
+            break;
+        }
+    }
+    if (section_start < 0 || section_end < section_start) {
+        fclose(fp);
+        return NULL;
+    }
+    section_size = (size_t)(section_end - section_start);
+    contents = malloc(section_size + 1);
+    if (!contents || fseek(fp, section_start, SEEK_SET) != 0 ||
+        fread(contents, 1, section_size, fp) != section_size) {
+        free(contents);
+        fclose(fp);
+        return NULL;
+    }
+    contents[section_size] = '\0';
+    fclose(fp);
+    return contents;
 }
 
 static int don_number_from_token(const char *token, int *value)
@@ -3408,6 +3549,13 @@ static int load_don_file(const char *filename, MyProgram *me)
         return FALSE;
     }
 
+    free(me->don_environment);
+    me->don_environment = don_capture_environment(filename);
+    free(me->don_sliding_cables);
+    me->don_sliding_cables = don_capture_sliding_cables(filename);
+    free(me->don_node_types);
+    me->don_node_types = don_capture_node_types(filename);
+
     me->num_points = me->num_panels = me->num_cables = me->num_links = 0;
     me->current_poly = -1;
     me->temp_point = -1;
@@ -3455,10 +3603,16 @@ static int load_don_file(const char *filename, MyProgram *me)
                 memset(panel, 0, sizeof(*panel));
                 panel->closed = TRUE;
                 panel->type = 1;
+                panel->don_uv_loaded = TRUE;
                 panel->T_stiffness = 25000;
+                panel->C_stiffness = 1;
+                panel->MOS = 0;
                 panel->length = 0.4;
                 panel->vol_mass = 1025;
                 panel->diameter = 0.0028;
+                panel->knot_size = 0;
+                panel->cd = 1.2;
+                panel->f = 0.08;
                 panel->meshing_step = 10;
                 panel->meshing_type = 2;
             } else {
@@ -3484,8 +3638,11 @@ static int load_don_file(const char *filename, MyProgram *me)
                 point_idx = don_find_or_add_point(me, x, y, z, u, v, type);
                 if (panel != NULL && point_idx >= 0 && panel->num_points < 50) {
                     int slot = node_id >= 1 && node_id <= 50 ? node_id - 1 : j;
+                    int panel_slot = panel->num_points;
                     panel->points[panel->num_points] = point_idx;
                     panel->edge_types[panel->num_points] = edge_type > 0 ? edge_type : 1;
+                    panel->don_u[panel_slot] = u;
+                    panel->don_v[panel_slot] = v;
                     panel->num_points++;
                     if (file_id <= MAX_PANELS) panel_nodes[file_id - 1][slot] = point_idx;
                 } else if (point_idx < 0) {
@@ -3499,6 +3656,7 @@ static int load_don_file(const char *filename, MyProgram *me)
 
         if (don_contains_ci(line, "Cables number")) {
             current_panel = -1;
+            current_cable = -1;
             continue;
         }
         if (don_contains_ci(line, "Cable:") && sscanf(strchr(line, ':') + 1, "%d", &file_id) == 1) {
@@ -3540,6 +3698,14 @@ static int load_don_file(const char *filename, MyProgram *me)
                                                        uv[1][0], uv[1][1], endpoint_type[1]);
                 }
                 cable->type = 1;
+                cable->T_stiffness = 62000000;
+                cable->C_stiffness = 1;
+                cable->length = 200;
+                cable->vol_mass = 4800;
+                cable->diameter = 0.026;
+                cable->cd = 1.8;
+                cable->f = 0.08;
+                cable->bars_number = 9;
                 if (cable->p1 < 0 || cable->p2 < 0) {
                     me->num_cables--;
                     current_cable = -1;
@@ -3586,6 +3752,14 @@ static int load_don_file(const char *filename, MyProgram *me)
                     cable->p2 = don_find_or_add_point(me, xyz[1][0], xyz[1][1], xyz[1][2],
                                                        uv[1][0], uv[1][1], endpoint_type[1]);
                     cable->type = 1;
+                    cable->T_stiffness = 62000000;
+                    cable->C_stiffness = 1;
+                    cable->length = 200;
+                    cable->vol_mass = 4800;
+                    cable->diameter = 0.026;
+                    cable->cd = 1.8;
+                    cable->f = 0.08;
+                    cable->bars_number = 9;
                     if (cable->p1 >= 0 && cable->p2 >= 0) {
                         current_cable = me->num_cables++;
                         if (element_id > 0 && element_id < MAX_DON_CABLE_IDS) {
@@ -3604,6 +3778,33 @@ static int load_don_file(const char *filename, MyProgram *me)
                 imported_cables++;
             }
             continue;
+        }
+
+        if (current_cable >= 0) {
+            Cable *cable = &me->cables[current_cable];
+            if (don_contains_ci(line, "Traction stiffness")) don_read_colon_double(line, &cable->T_stiffness);
+            else if (don_contains_ci(line, "Compression stiffness")) don_read_colon_double(line, &cable->C_stiffness);
+            else if (don_contains_ci(line, "Unstretched length")) don_read_colon_double(line, &cable->length);
+            else if (don_contains_ci(line, "Volumic mass")) don_read_colon_double(line, &cable->vol_mass);
+            else if (don_contains_ci(line, "Hydrodynamic diameter")) don_read_colon_double(line, &cable->diameter);
+            else if (don_contains_ci(line, "Normal Cd")) don_read_colon_double(line, &cable->cd);
+            else if (don_contains_ci(line, "Tangential Cd")) don_read_colon_double(line, &cable->f);
+            else if (don_contains_ci(line, "Bars number")) don_read_colon_int(line, &cable->bars_number);
+        }
+
+        if (current_panel >= 0) {
+            Panel *panel = &me->panels[current_panel];
+            if (don_contains_ci(line, "Traction stiffness")) don_read_colon_double(line, &panel->T_stiffness);
+            else if (don_contains_ci(line, "Compression stiffness")) don_read_colon_double(line, &panel->C_stiffness);
+            else if (don_contains_ci(line, "Mesh opening stiffness")) don_read_colon_double(line, &panel->MOS);
+            else if (don_contains_ci(line, "Unstretched length")) don_read_colon_double(line, &panel->length);
+            else if (don_contains_ci(line, "Volumic mass")) don_read_colon_double(line, &panel->vol_mass);
+            else if (don_contains_ci(line, "Hydrodynamic diameter")) don_read_colon_double(line, &panel->diameter);
+            else if (don_contains_ci(line, "Knot size")) don_read_colon_double(line, &panel->knot_size);
+            else if (don_contains_ci(line, "Normal Cd")) don_read_colon_double(line, &panel->cd);
+            else if (don_contains_ci(line, "Tangential Cd")) don_read_colon_double(line, &panel->f);
+            else if (don_contains_ci(line, "Meshing step")) don_read_colon_double(line, &panel->meshing_step);
+            else if (don_contains_ci(line, "Meshing type")) don_read_colon_int(line, &panel->meshing_type);
         }
 
         if (don_contains_ci(line, "Type of internal nodes")) {
@@ -3722,6 +3923,13 @@ void load_specific_file(char *filename, MyProgram *me)
         return;
     }
 
+    free(me->don_environment);
+    me->don_environment = NULL;
+    free(me->don_sliding_cables);
+    me->don_sliding_cables = NULL;
+    free(me->don_node_types);
+    me->don_node_types = NULL;
+
     fp = fopen(filename, "r");
     if (!fp) {
         printf("Error: cannot open file %s\n", filename);
@@ -3804,6 +4012,7 @@ void load_specific_file(char *filename, MyProgram *me)
                     me->panels[i].num_points = num_pts;
                     me->panels[i].closed = closed;
                     me->panels[i].type = poly_type;
+                    me->panels[i].don_uv_loaded = FALSE;
                 }
 
                 /* Avancer le pointeur après les trois premiers entiers */
@@ -3846,6 +4055,14 @@ void load_specific_file(char *filename, MyProgram *me)
                     me->cables[i].p1 = p1 - 1;
                     me->cables[i].p2 = p2 - 1;
                     me->cables[i].type = seg_type;
+                    me->cables[i].T_stiffness = 62000000;
+                    me->cables[i].C_stiffness = 1;
+                    me->cables[i].length = 200;
+                    me->cables[i].vol_mass = 4800;
+                    me->cables[i].diameter = 0.026;
+                    me->cables[i].cd = 1.8;
+                    me->cables[i].f = 0.08;
+                    me->cables[i].bars_number = 9;
                 }
             }
         }

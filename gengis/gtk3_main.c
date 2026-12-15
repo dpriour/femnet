@@ -22,14 +22,12 @@ static MyProgram *global_me = NULL;
 static GtkWidget *global_drawing_area = NULL;
 
 typedef struct {
-    GtkWidget *items[5];
+    GtkWidget *items[13];
     int count;
     gboolean updating;
 } ExclusiveCheckGroup;
 
-static ExclusiveCheckGroup mode_check_group = {{NULL}, 5, FALSE};
-static ExclusiveCheckGroup deletion_check_group = {{NULL}, 4, FALSE};
-static ExclusiveCheckGroup move_check_group = {{NULL}, 3, FALSE};
+static ExclusiveCheckGroup mode_check_group = {{NULL}, 13, FALSE};
 
 /* =================================================================
  * FONCTIONS WRAPPER POUR LES CALLBACKS
@@ -196,19 +194,11 @@ static gboolean on_draw_event(GtkWidget *widget, cairo_t *cr, gpointer data)
 static gboolean on_button_press(GtkWidget *widget, GdkEventButton *event, gpointer data)
 {
     MyProgram *me = (MyProgram *)data;
-    int mode_before_click = me->current_mode;
-
     /* Convertir les boutons GTK en format compatible libsx */
     int button = event->button;
 
     /* GTK utilise scroll events séparés, mais on garde cette structure */
     button_down(widget, button, (int)event->x, (int)event->y, me);
-
-    if (button == 1 && mode_before_click == MODE_PANEL && me->current_mode == 0 &&
-        mode_check_group.items[0] != NULL) {
-        gtk_check_menu_item_set_active(
-            GTK_CHECK_MENU_ITEM(mode_check_group.items[0]), FALSE);
-    }
 
     gtk_widget_queue_draw(widget);
     return TRUE;
@@ -301,8 +291,16 @@ static void on_exclusive_check_toggled(GtkCheckMenuItem *item, gpointer data)
     ExclusiveCheckGroup *group = (ExclusiveCheckGroup *)data;
     int i;
 
-    if (group->updating || !gtk_check_menu_item_get_active(item))
+    if (group->updating)
         return;
+
+    if (!gtk_check_menu_item_get_active(item)) {
+        /* Le mode actif reste sélectionné jusqu'au choix d'un autre mode. */
+        group->updating = TRUE;
+        gtk_check_menu_item_set_active(item, TRUE);
+        group->updating = FALSE;
+        return;
+    }
 
     group->updating = TRUE;
     for (i = 0; i < group->count; i++) {
@@ -724,25 +722,25 @@ static GtkWidget* create_menubar(MyProgram *me)
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
 
     item = gtk_check_menu_item_new_with_label("Create Point");
-    mode_check_group.items[4] = item;
+    mode_check_group.items[1] = item;
     g_signal_connect(item, "toggled", G_CALLBACK(on_exclusive_check_toggled), &mode_check_group);
     g_signal_connect(item, "activate", G_CALLBACK(menu_mode_create_point), me);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
 
     item = gtk_check_menu_item_new_with_label("Create Cables");
-    mode_check_group.items[1] = item;
+    mode_check_group.items[2] = item;
     g_signal_connect(item, "toggled", G_CALLBACK(on_exclusive_check_toggled), &mode_check_group);
     g_signal_connect(item, "activate", G_CALLBACK(menu_mode_cable), me);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
 
     item = gtk_check_menu_item_new_with_label("Create Links");
-    mode_check_group.items[2] = item;
+    mode_check_group.items[3] = item;
     g_signal_connect(item, "toggled", G_CALLBACK(on_exclusive_check_toggled), &mode_check_group);
     g_signal_connect(item, "activate", G_CALLBACK(menu_mode_link), me);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
 
     item = gtk_check_menu_item_new_with_label("Modify UV");
-    mode_check_group.items[3] = item;
+    mode_check_group.items[4] = item;
     g_signal_connect(item, "toggled", G_CALLBACK(on_exclusive_check_toggled), &mode_check_group);
     g_signal_connect(item, "activate", G_CALLBACK(menu_mode_modify_uv), me);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
@@ -766,26 +764,26 @@ static GtkWidget* create_menubar(MyProgram *me)
     gtk_menu_item_set_submenu(GTK_MENU_ITEM(item), menu);
 
     item = gtk_check_menu_item_new_with_label("Delete Panel");
-    deletion_check_group.items[0] = item;
-    g_signal_connect(item, "toggled", G_CALLBACK(on_exclusive_check_toggled), &deletion_check_group);
+    mode_check_group.items[5] = item;
+    g_signal_connect(item, "toggled", G_CALLBACK(on_exclusive_check_toggled), &mode_check_group);
     g_signal_connect(item, "activate", G_CALLBACK(menu_mode_delete_panel), me);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
 
     item = gtk_check_menu_item_new_with_label("Delete Point");
-    deletion_check_group.items[3] = item;
-    g_signal_connect(item, "toggled", G_CALLBACK(on_exclusive_check_toggled), &deletion_check_group);
+    mode_check_group.items[6] = item;
+    g_signal_connect(item, "toggled", G_CALLBACK(on_exclusive_check_toggled), &mode_check_group);
     g_signal_connect(item, "activate", G_CALLBACK(menu_mode_delete_point), me);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
 
     item = gtk_check_menu_item_new_with_label("Delete Cable");
-    deletion_check_group.items[1] = item;
-    g_signal_connect(item, "toggled", G_CALLBACK(on_exclusive_check_toggled), &deletion_check_group);
+    mode_check_group.items[7] = item;
+    g_signal_connect(item, "toggled", G_CALLBACK(on_exclusive_check_toggled), &mode_check_group);
     g_signal_connect(item, "activate", G_CALLBACK(menu_mode_delete_cable), me);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
 
     item = gtk_check_menu_item_new_with_label("Delete Link");
-    deletion_check_group.items[2] = item;
-    g_signal_connect(item, "toggled", G_CALLBACK(on_exclusive_check_toggled), &deletion_check_group);
+    mode_check_group.items[8] = item;
+    g_signal_connect(item, "toggled", G_CALLBACK(on_exclusive_check_toggled), &mode_check_group);
     g_signal_connect(item, "activate", G_CALLBACK(menu_mode_delete_link), me);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
 
@@ -796,20 +794,20 @@ static GtkWidget* create_menubar(MyProgram *me)
     gtk_menu_item_set_submenu(GTK_MENU_ITEM(item), menu);
 
     item = gtk_check_menu_item_new_with_label("Move Panel");
-    move_check_group.items[0] = item;
-    g_signal_connect(item, "toggled", G_CALLBACK(on_exclusive_check_toggled), &move_check_group);
+    mode_check_group.items[9] = item;
+    g_signal_connect(item, "toggled", G_CALLBACK(on_exclusive_check_toggled), &mode_check_group);
     g_signal_connect(item, "activate", G_CALLBACK(menu_mode_move_panel), me);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
 
     item = gtk_check_menu_item_new_with_label("Move Cable");
-    move_check_group.items[1] = item;
-    g_signal_connect(item, "toggled", G_CALLBACK(on_exclusive_check_toggled), &move_check_group);
+    mode_check_group.items[10] = item;
+    g_signal_connect(item, "toggled", G_CALLBACK(on_exclusive_check_toggled), &mode_check_group);
     g_signal_connect(item, "activate", G_CALLBACK(menu_mode_move_cable), me);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
 
     item = gtk_check_menu_item_new_with_label("Move Point");
-    move_check_group.items[2] = item;
-    g_signal_connect(item, "toggled", G_CALLBACK(on_exclusive_check_toggled), &move_check_group);
+    mode_check_group.items[11] = item;
+    g_signal_connect(item, "toggled", G_CALLBACK(on_exclusive_check_toggled), &mode_check_group);
     g_signal_connect(item, "activate", G_CALLBACK(menu_mode_move_point), me);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
 
@@ -836,7 +834,7 @@ static GtkWidget* create_menubar(MyProgram *me)
     gtk_menu_item_set_submenu(GTK_MENU_ITEM(item), menu);
 
     item = gtk_check_menu_item_new_with_label("Alignment Mode");
-    mode_check_group.items[4] = item;
+    mode_check_group.items[12] = item;
     g_signal_connect(item, "toggled", G_CALLBACK(on_exclusive_check_toggled), &mode_check_group);
     g_signal_connect(item, "activate", G_CALLBACK(menu_mode_align), me);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
@@ -1004,6 +1002,9 @@ int main(int argc, char **argv)
     mydata.num_points = 0;
     mydata.num_panels = 0;
     mydata.num_cables = 0;
+    mydata.don_environment = NULL;
+    mydata.don_sliding_cables = NULL;
+    mydata.don_node_types = NULL;
     mydata.num_links = 0;
     //mydata.current_mode = MODE_PANEL;
     mydata.current_mode = 0;	//do nothing by default
