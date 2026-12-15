@@ -109,6 +109,12 @@ void init_display(int argc, char **argv, MyProgram *me)
 	w[61]  = MakeMenuItem(w[47], "mesh_nb", 		Checked_nb_mailles, me);
 	w[62]  = MakeMenuItem(w[47], "mesh_side_nb", 		Checked_nb_cotes_mailles, me);
 	w[63]  = MakeMenuItem(w[47], "side_length", 		Checked_longueur_cotes, me);
+
+	w[106] = MakeMenu("Hide");
+	w[107] = MakeMenuItem(w[106], "hide panel", Checked_hide_panel, me);
+	w[108] = MakeMenuItem(w[106], "hide cable", Checked_hide_cable, me);
+	w[109] = MakeMenuItem(w[106], "view all panels", Checked_view_all_panels, me);
+	w[110] = MakeMenuItem(w[106], "view all cables", Checked_view_all_cables, me);
 	//w[93]  = MakeMenuItem(w[47], "panel_cutting", 	Checked_panel_cutting, me);
 	
 	w[4] = MakeDrawArea(X_SIZE, Y_SIZE, redisplay, me);
@@ -122,6 +128,7 @@ void init_display(int argc, char **argv, MyProgram *me)
 	SetWidgetPos(w[16], PLACE_RIGHT, w[3], NO_CARE, NULL);
 	SetWidgetPos(w[38], PLACE_RIGHT, w[16], NO_CARE, NULL);
 	SetWidgetPos(w[47], PLACE_RIGHT, w[38], NO_CARE, NULL);
+	SetWidgetPos(w[106], PLACE_RIGHT, w[47], NO_CARE, NULL);
 	actualiser_etat_menus();
 	ShowDisplay();
 	GetStandardColors();
@@ -158,6 +165,10 @@ void actualiser_etat_menus()
 	ETAT(48, don); ETAT(49, don); ETAT(50, don); ETAT(51, don);
 	ETAT(52, don); ETAT(53, don); ETAT(54, don); ETAT(55, don);
 	ETAT(61, don); ETAT(62, don); ETAT(63, don);
+	ETAT(107, don);
+	ETAT(108, don);
+	ETAT(109, don);
+	ETAT(110, don);
 #undef ETAT
 	}
 

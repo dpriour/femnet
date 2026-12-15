@@ -1,6 +1,68 @@
 #define PRINCIPAL 0
 #include "phobos.h"
 
+void Checked_hide_panel(Widget widget, void *data)
+{
+	int checked = !GetMenuItemChecked(widget);
+	SetMenuItemChecked(widget, checked);
+	if (checked) SetMenuItemChecked(w[108], 0);
+	if (checked) SetMenuItemChecked(w[109], 0);
+	if (checked) SetMenuItemChecked(w[110], 0);
+	SetWidgetState(w[108], !checked && !GetMenuItemChecked(w[109]) && !GetMenuItemChecked(w[110]));
+	SetWidgetState(w[107], !GetMenuItemChecked(w[109]) && !GetMenuItemChecked(w[110]));
+	(void)data;
+}
+
+void Checked_hide_cable(Widget widget, void *data)
+{
+	int checked = !GetMenuItemChecked(widget);
+	SetMenuItemChecked(widget, checked);
+	if (checked) SetMenuItemChecked(w[107], 0);
+	if (checked) SetMenuItemChecked(w[109], 0);
+	if (checked) SetMenuItemChecked(w[110], 0);
+	SetWidgetState(w[107], !checked && !GetMenuItemChecked(w[109]) && !GetMenuItemChecked(w[110]));
+	SetWidgetState(w[108], !GetMenuItemChecked(w[109]) && !GetMenuItemChecked(w[110]));
+	(void)data;
+}
+
+void Checked_view_all_panels(Widget widget, void *data)
+{
+	int checked = !GetMenuItemChecked(widget);
+	int pa;
+	SetMenuItemChecked(widget, checked);
+	if (checked)
+		{
+		SetMenuItemChecked(w[107], 0);
+		SetMenuItemChecked(w[108], 0);
+		SetMenuItemChecked(w[110], 0);
+		for (pa=1; pa<=Structure.NbTypesurf; pa++) panneau[pa].flag_dessin = 2;
+		}
+	SetWidgetState(w[107], !checked && !GetMenuItemChecked(w[110]));
+	SetWidgetState(w[108], !checked && !GetMenuItemChecked(w[110]));
+	ecriture_des();
+	dessiner();
+	(void)data;
+}
+
+void Checked_view_all_cables(Widget widget, void *data)
+{
+	int checked = !GetMenuItemChecked(widget);
+	int ca;
+	SetMenuItemChecked(widget, checked);
+	if (checked)
+		{
+		SetMenuItemChecked(w[107], 0);
+		SetMenuItemChecked(w[108], 0);
+		SetMenuItemChecked(w[109], 0);
+		for (ca=1; ca<=Structure.NbTypeelem; ca++) element[ca].flag_dessin = 3;
+		}
+	SetWidgetState(w[107], !checked && !GetMenuItemChecked(w[109]));
+	SetWidgetState(w[108], !checked && !GetMenuItemChecked(w[109]));
+	ecriture_des();
+	dessiner();
+	(void)data;
+}
+
 /*Visualisation************************************************************/
 
 void Checked_dessiner_contour_hexa()

@@ -32,6 +32,7 @@ void initialisation_ps();
 void lire_fichier_sta();
 int lecture_chaine(FILE *fic, char *chain);
 int lecture_commentaire(FILE *fic, char *chain);
+void ecriture_des();
 void lecture_des();
 int seam_coordinates(int pa, int no, double U1, double U2, double U3, double U4, double V1, double V2, double V3, double V4);
 void homot_file(char *source_file, char *target_file, double homot_ratio);
@@ -195,6 +196,10 @@ void EffaceTriangle(int icolor, double dx1, double dy1, double dx2, double dy2, 
 /*prototypes de Checked_menu.c*/
 void Checked_dessiner_contour_hexa();
 void Checked_dessiner_contour_panneau();
+void Checked_hide_panel(Widget widget, void *data);
+void Checked_hide_cable(Widget widget, void *data);
+void Checked_view_all_panels(Widget widget, void *data);
+void Checked_view_all_cables(Widget widget, void *data);
 void Checked_dessiner_contour_panel_cutting();
 void Checked_dessiner_contour_element();
 void Checked_dessiner_contour_winch();

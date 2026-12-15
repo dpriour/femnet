@@ -2244,8 +2244,8 @@ if (Structure.version >= 2)
 								if ((noeud[element[pa].extremite[no]].z > tzmin) && (noeud[element[pa].extremite[no]].z < tzmax))
 									{
 									element[pa].flag_dessin = 0;				
-									printf("element[%d].flag_dessin = %d  ",pa,element[pa].flag_dessin);
-									printf("[%d].xyz12: %lf %lf %lf %lf %lf %lf \n",pa,noeud[element[pa].extremite[1]].x,noeud[element[pa].extremite[1]].y,noeud[element[pa].extremite[1]].z,noeud[element[pa].extremite[2]].x,noeud[element[pa].extremite[2]].y,noeud[element[pa].extremite[2]].z);
+									//printf("element[%d].flag_dessin = %d  ",pa,element[pa].flag_dessin);
+									//printf("[%d].xyz12: %lf %lf %lf %lf %lf %lf \n",pa,noeud[element[pa].extremite[1]].x,noeud[element[pa].extremite[1]].y,noeud[element[pa].extremite[1]].z,noeud[element[pa].extremite[2]].x,noeud[element[pa].extremite[2]].y,noeud[element[pa].extremite[2]].z);
 									}
 								}
 							}
@@ -5564,35 +5564,7 @@ if (Structure.version >= 2)
 	initialisation_lien();
 	initialisation_seam();
 	
-	strcpy(tonom,fname1);
- 	strcat(tonom,".des");
-	f3 = fopen(tonom,"w");
-
-	/* debut modifdp du 4 mars 2010*/
-	/*f3 = fopen("dessin.txt","w");
-  	if (f3 == NULL) 
-  		{ 
-  		printf("* creer_fichier_des * impossible d ouvrir le fichier dessin.txt\n");
-  	  	exit(0);
-  		}*/
-	/*f3 = fopen("dessin.txt","w");*/
-  	if (f3 == NULL) 
-  		{ 
-  		/*printf("* creer_fichier_des * impossible d ouvrir le fichier dessin.txt\n");*/
-  		printf("creer_fichier_des: impossible d ouvrir le fichier %s\n",tonom);
-  	  	exit(0);
-  		}
-	/* fin modifdp du 4 mars 2010*/
-
-
-	for (pa=1;pa<=Structure.NbTypesurf;pa++)	fprintf(f3,"pa %3d : %d\n",pa,panneau[pa].flag_dessin);	fprintf(f3,"\n");
-	for (pa=1;pa<=Structure.NbTypesurf_hexa;pa++)	fprintf(f3,"he %3d : 1\n",pa);	fprintf(f3,"\n");
-	for (pa=1;pa<=Structure.NbTypeelem;pa++)	fprintf(f3,"el %3d : %d\n",pa,element[pa].flag_dessin);	fprintf(f3,"\n");
-	for (pa=1;pa<=Structure.nombreCoulisses;pa++)	fprintf(f3,"co %3d : 1\n",pa);	fprintf(f3,"\n");
-	for (pa=1;pa<=Structure.nb_winch;pa++)	fprintf(f3,"wi %3d : 1\n",pa);	fprintf(f3,"\n");
-	for (pa=1;pa<=Structure.nb_barre;pa++)	fprintf(f3,"ba %3d : 1\n",pa);	fprintf(f3,"\n"); //NOMBRE_ELEMENTS
-	for (pa=1;pa<=Structure.nb_total;pa++)	fprintf(f3,"pt %3d : 1\n",pa); //NOMBRE_NOEUDS
-	fclose(f3);
+	ecriture_des();
 
 	if (Structure.link_distance >= 0.0)
 		{
@@ -7083,24 +7055,41 @@ int lecture_commentaire(FILE *fic, char *chain)
 	return zj;
 	}
 	
+
+void ecriture_des()
+	{
+	/*ecriture du fichier *.des, qui contient les ordres de dessin des elements
+	si 1 on dessine si 0 on ne dessine pas*/
+	char tonom[200];
+	int pa;
+	FILE *f3;
+	
+	strcpy(tonom,fname1);
+ 	strcat(tonom,".des");
+	f3 = fopen(tonom,"w");
+
+  	if (f3 == NULL) 
+  		{ 
+  		printf("ecriture_des: impossible to open the file %s\n",tonom);
+  	  	exit(0);
+  		}
+
+	for (pa=1;pa<=Structure.NbTypesurf;pa++)	fprintf(f3,"pa %3d : %d\n",pa,panneau[pa].flag_dessin);	fprintf(f3,"\n");
+	for (pa=1;pa<=Structure.NbTypesurf_hexa;pa++)	fprintf(f3,"he %3d : 1\n",pa);	fprintf(f3,"\n");
+	for (pa=1;pa<=Structure.NbTypeelem;pa++)	fprintf(f3,"el %3d : %d\n",pa,element[pa].flag_dessin);	fprintf(f3,"\n");
+	for (pa=1;pa<=Structure.nombreCoulisses;pa++)	fprintf(f3,"co %3d : 1\n",pa);	fprintf(f3,"\n");
+	for (pa=1;pa<=Structure.nb_winch;pa++)	fprintf(f3,"wi %3d : 1\n",pa);	fprintf(f3,"\n");
+	//for (pa=1;pa<=Structure.nb_barre;pa++)	fprintf(f3,"ba %3d : 1\n",pa);	fprintf(f3,"\n"); //NOMBRE_ELEMENTS
+	//for (pa=1;pa<=Structure.nb_total;pa++)	fprintf(f3,"pt %3d : 1\n",pa); //NOMBRE_NOEUDS
+	fclose(f3);
+	}
+
+
 void lecture_des()
 	{
-	/*chargement du fichier dessin.txt, qui contient les ordres de dessin des elements
-	si 1 on dessne si 0 on ne dessine pas*/
+	/*chargement du fichier *.des, qui contient les ordres de dessin des elements
+	si 1 on dessine si 0 on ne dessine pas*/
 	
-/* debut modifdp du 4 mars 2010*/
-	/*char c;
-	int pa,itmp;
-	FILE *fic;
-
-	fic = fopen("dessin.txt","r");
-  	if (fic == NULL) 
-  		{
-    		printf(" \n");
-    		printf("fichier dessin.txt n existe pas ?\n");
-    		exit(0);
-  		}*/
-    	
 	char c,tonom[200];
 	int pa,itmp;
 	FILE *fic;
@@ -7108,49 +7097,39 @@ void lecture_des()
 	strcpy(tonom,fname1);
  	strcat(tonom,".des");
 	fic = fopen(tonom,"r");
-	/*fic = fopen("dessin.txt","r");*/
   	if (fic == NULL) 
   		{
     		printf(" \n");
     		printf("a fichier %s n existe pas ?\n",tonom);
     		exit(0);
   		} 
-/* fin modifdp du 4 mars 2010*/
     	for (pa=1;pa<=Structure.NbTypesurf;pa++)
     		{
-    		do  c=fgetc(fic); while (c !=':'); 
-    		itmp = fscanf(fic,"%d\n",&panneau[pa].flag_dessin);
+    		do  c=fgetc(fic); while (c !=':');     		itmp = fscanf(fic,"%d\n",&panneau[pa].flag_dessin);
     		}
     	for (pa=1;pa<=Structure.NbTypesurf_hexa;pa++)
     		{
-    		do  c=fgetc(fic); while (c !=':'); 
-    		itmp = fscanf(fic,"%d\n",&pan_hexa[pa].flag_dessin);
+    		do  c=fgetc(fic); while (c !=':');     		itmp = fscanf(fic,"%d\n",&pan_hexa[pa].flag_dessin);
     		}
     	for (pa=1;pa<=Structure.NbTypeelem;pa++)
     		{
-    		do  c=fgetc(fic); while (c !=':'); 
-    		itmp = fscanf(fic,"%d\n",&element[pa].flag_dessin);
+    		do  c=fgetc(fic); while (c !=':');     		itmp = fscanf(fic,"%d\n",&element[pa].flag_dessin);
 		}
     	for (pa=1;pa<=Structure.nombreCoulisses;pa++)
     		{
-    		do  c=fgetc(fic); while (c !=':'); 
-    		itmp = fscanf(fic,"%d\n",&coulisse[pa].flag_dessin);
+    		do  c=fgetc(fic); while (c !=':');     		itmp = fscanf(fic,"%d\n",&coulisse[pa].flag_dessin);
     		}
     	for (pa=1;pa<=Structure.nb_winch;pa++)
     		{
-    		do  c=fgetc(fic); while (c !=':'); 
-    		itmp = fscanf(fic,"%d\n",&winch[pa].flag_dessin);
+    		do  c=fgetc(fic); while (c !=':');     		itmp = fscanf(fic,"%d\n",&winch[pa].flag_dessin);
     		}
-
     	for (pa=1;pa<=Structure.nb_barre;pa++)
     		{
-    		do  c=fgetc(fic); while (c !=':'); 
-    		itmp = fscanf(fic,"%d\n",&barre[pa].flag_dessin);
+    		//do  c=fgetc(fic); while (c !=':');     		itmp = fscanf(fic,"%d\n",&barre[pa].flag_dessin);
     		}
     	for (pa=1;pa<=Structure.nb_global;pa++)
     		{
-    		do  c=fgetc(fic); while (c !=':'); 
-    		itmp = fscanf(fic,"%d\n",&noeud[pa].flag_dessin);
+    		//do  c=fgetc(fic); while (c !=':');     		itmp = fscanf(fic,"%d\n",&noeud[pa].flag_dessin);
 		}
 	fclose(fic);
 	}
