@@ -7,7 +7,7 @@ void misezero4()
   	int i, li,co,pa,elem;
 	int n = 9*NOMBRE_NOEUDS*NOMBRE_NOEUDS;
 	int m = 3*NOMBRE_NOEUDS;
-	if (Structure.type_solver == 1)
+	if ((Structure.type_solver == 1 || Structure.type_solver == 3))
 		{
 	  	/*mise a zero de la matrice raideur ze */
 	  	if (ifdstk != 0) 

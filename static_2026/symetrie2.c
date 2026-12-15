@@ -61,7 +61,7 @@ void symetrie2()
        		if ( Noeud[i].symx == 1 )
        		{
         		wl[3*i-2] = 0.0;         /* On fixe le deplacement du noeud i, sur l'axe des X a 0. */ 
-			if (Structure.type_solver == 1)
+			if ((Structure.type_solver == 1 || Structure.type_solver == 3))
 			{
 				/*on multiplie par 2 les lignes selon y et z*/    
         			for ( zl = rang[4][3*i-1] ; zl <= rang[2][3*i-1] ; zl++) ze[3*i-1][zl+eca-3*i+1] = 2.0*ze[3*i-1][zl+eca-3*i+1] ;
@@ -104,7 +104,7 @@ void symetrie2()
       		if ( Noeud[i].symy == 1 )
 		{  
          		wl[3*i-1] = 0.0;          /* On fixe le deplacement du noeud i, sur l'axe des Y a 0. */
-			if (Structure.type_solver == 1)
+			if ((Structure.type_solver == 1 || Structure.type_solver == 3))
 			{
         	 		for ( zl = rang[4][3*i-2] ; zl <= rang[2][3*i-2] ; zl++) ze[3*i-2][zl+eca-3*i+2] = 2.0*ze[3*i-2][zl+eca-3*i+2] ;
         	 		for ( zl = rang[4][3*i  ] ; zl <= rang[2][3*i  ] ; zl++) ze[3*i  ][zl+eca-3*i  ] = 2.0*ze[3*i  ][zl+eca-3*i  ] ;   
@@ -144,7 +144,7 @@ void symetrie2()
        		if ( Noeud[i].symz == 1 )
 		{ 
          		wl[3*i  ] = 0.0;              /* On fixe le deplacement du noeud i, sur l'axe des Z a 0. */
-			if (Structure.type_solver == 1)
+			if ((Structure.type_solver == 1 || Structure.type_solver == 3))
 			{
  	        		for ( zl = rang[4][3*i-2] ; zl <= rang[2][3*i-2]; zl++) ze[3*i-2][zl+eca-3*i+2] = 2.0*ze[3*i-2][zl+eca-3*i+2] ;
         	 		for ( zl = rang[4][3*i-1] ; zl <= rang[2][3*i-1]; zl++) ze[3*i-1][zl+eca-3*i+1] = 2.0*ze[3*i-1][zl+eca-3*i+1] ;

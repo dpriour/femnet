@@ -170,7 +170,7 @@ void courantelem8()
 			zj = (int) yb(zg,6) / 3;	Noeud[zj].fhx += NT[4];	Noeud[zj].fhy += NT[5];	Noeud[zj].fhz += NT[6];
 		}
 
-	   	if (Structure.type_solver == 1)		//type_solver : 1 for gauss, 2 for pardiso
+	   	if ((Structure.type_solver == 1 || Structure.type_solver == 3))		//type_solver : 1 for gauss, 2 for pardiso
 		{
 	  		for (zk = 1;zk <= 6;zk++)
 	  		{

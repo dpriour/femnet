@@ -527,6 +527,7 @@ void resolution_gradient();
 
 /*prototypes de resolution4.c*/
 void resolution4();
+void fonction_BiCGSTAB(void);
 
 /*prototypes de rota1.c*/
 void rota1(double *VV,double *NM);

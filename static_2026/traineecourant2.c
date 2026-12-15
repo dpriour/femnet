@@ -17,7 +17,7 @@ void traineecourant2()
      			immersion = 0.0 - wf[3*zi];
       			wanoeud[3*zi-2] += immersion * Noeud[zi].cdx*Noeud[zi].lony * cos(PI/180*Courant.direction) * modulevitesse;
       			wanoeud[3*zi-1] += immersion * Noeud[zi].cdy*Noeud[zi].lonx * sin(PI/180*Courant.direction) * modulevitesse;
-			if (Structure.type_solver == 1)
+			if ((Structure.type_solver == 1 || Structure.type_solver == 3))
 			{
       				//ze[3*zi-2][eca + 2] +=         Noeud[zi].cdx*Noeud[zi].lony * cos(PI/180*Courant.direction) * modulevitesse;
       				//ze[3*zi-1][eca + 1] +=         Noeud[zi].cdy*Noeud[zi].lonx * sin(PI/180*Courant.direction) * modulevitesse;
@@ -51,7 +51,7 @@ void traineecourant2()
       			immersion = - Noeud[zi].lonz - wf[3*zi] + 0.0;
      		 	wanoeud[3*zi-2] += immersion * Noeud[zi].cdx*Noeud[zi].lony * cos(PI/180*Courant.direction) * modulevitesse;
       			wanoeud[3*zi-1] += immersion * Noeud[zi].cdy*Noeud[zi].lonx * sin(PI/180*Courant.direction) * modulevitesse;
-			if (Structure.type_solver == 1)
+			if ((Structure.type_solver == 1 || Structure.type_solver == 3))
 			{
       				//ze[3*zi-2][eca + 2] +=         Noeud[zi].cdx*Noeud[zi].lony * cos(PI/180*Courant.direction) * modulevitesse;
       				//ze[3*zi-1][eca + 1] +=         Noeud[zi].cdy*Noeud[zi].lonx * sin(PI/180*Courant.direction) * modulevitesse;

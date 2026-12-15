@@ -6,7 +6,7 @@ void libere_memoire()
 	/* libere la memoire alloue par malloc */
 	
   	int zi,pa;
-	if (Structure.type_solver == 1)
+	if ((Structure.type_solver == 1 || Structure.type_solver == 3))
 	{
 		if (xze		!= NULL)        free(xze);
 		if (ze		!= NULL)        free(ze);

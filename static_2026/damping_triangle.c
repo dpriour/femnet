@@ -53,7 +53,7 @@ void damping_triangle()
 			imprmatreel3( 1, 9, 1,  9,  we, 10);
 			}*/
 
-		if (Structure.type_solver == 1)
+		if ((Structure.type_solver == 1 || Structure.type_solver == 3))
 		{
 			/* Mise a jour de la matrice de raideur globale*/
 			for (zl = 1; zl<= 9; zl++)
@@ -106,7 +106,7 @@ void damping_triangle()
   		/* Matrice elementaire placee dans l'espace*/
   		base9( -betaa, 2, -alpha,  3,  9, we);
 		
-		if (Structure.type_solver == 1)
+		if ((Structure.type_solver == 1 || Structure.type_solver == 3))
 		{
 			/* Mise a jour de la matrice de raideur globale*/
 			for (zl = 1; zl<= 9; zl++)

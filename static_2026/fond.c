@@ -16,7 +16,7 @@ void fond()
     		{                                             
       			/*printf("zi = %5d Bottom.raideur %lf wh %lf wf %lf FV %lf\n",zi,Bottom.raideur,wh[zi],wf[zi],(wh[zi] - wf[zi]) * Bottom.raideur);*/
       			wanoeud[zi]      += (wh[zi] - wf[zi]) * Bottom.raideur;
-  			if (Structure.type_solver == 1)
+  			if ((Structure.type_solver == 1 || Structure.type_solver == 3))
 			{
       				ze[zi][eca] +=                     Bottom.raideur;
     			}
@@ -28,7 +28,7 @@ void fond()
     		if ((whs[zi] == -1) && (wf[zi] > wh[zi]))
     		{
       			wanoeud[zi]      += (wh[zi] - wf[zi]) * Bottom.raideur;
-  			if (Structure.type_solver == 1)
+  			if ((Structure.type_solver == 1 || Structure.type_solver == 3))
 			{
       				ze[zi][eca] +=                     Bottom.raideur;
     			}
@@ -75,7 +75,7 @@ void fond()
 				//printf("amplitude_effort_frottement %lf \n",amplitude_effort_frottement);
 	   			/*raideur liee a un deplacement vertical sur les efforts horizontaux 
 	   			lies a la direction du courant*/
-				if (Structure.type_solver == 1)
+				if ((Structure.type_solver == 1 || Structure.type_solver == 3))
 				{
 	      				ze[3*zi-2][eca+2] += Bottom.raideur * Bottom.coef_frottement * cos(PI/180*Courant.direction);
 		      			ze[3*zi-2][eca+1] += Bottom.raideur * Bottom.coef_frottement * sin(PI/180*Courant.direction);

@@ -100,7 +100,7 @@ int lectureDo4(char *nomfichier)
   			}
   		}
 
-	if (Structure.type_solver == 1)
+	if ((Structure.type_solver == 1 || Structure.type_solver == 3))
 	{
 	       	xze = (double *) malloc (n_ligne * p_colonne * sizeof(double));
        		if (xze	== NULL){printf("xze	= NULL \n" );exit(0);}

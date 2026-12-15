@@ -434,6 +434,10 @@ int main(int argc,char *argv[])
 	      			resolution4();
 	      			remonteb4();
       			}
+			else if (Structure.type_solver == 3)
+			{
+				fonction_BiCGSTAB();
+			}
 	      		else if (Structure.type_solver == 2)
       			{
 				//affectation();			// code qui affecte les vecteurs necessaires a pardiso (affectation de a, ja, et ka)

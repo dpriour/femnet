@@ -36,7 +36,7 @@ void static_foil3()
 	      			wanoeud[3*zi-1] += immersion/L_cube * D_force * sin(PI/180*Courant.direction);
 				wanoeud[3*zi-2] -= immersion/L_cube * L_force * sin(PI/180*Courant.direction);
 	      			wanoeud[3*zi-1] += immersion/L_cube * L_force * cos(PI/180*Courant.direction);
-				if (Structure.type_solver == 1)
+				if ((Structure.type_solver == 1 || Structure.type_solver == 3))
 					{
 					affectation_ze_rang(3*zi-2, 3*zi-0,  1/L_cube * D_force * cos(PI/180*Courant.direction));
 					affectation_ze_rang(3*zi-1, 3*zi-0,  1/L_cube * D_force * sin(PI/180*Courant.direction));

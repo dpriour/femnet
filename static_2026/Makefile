@@ -6,7 +6,7 @@ CC = cc -O
 #CFLAGS = -tune ev5 -fast
 CFLAGS =
 # 
-BIBOBJ =misezero4 miseajourPondFS resolution4 stockagec4  remonteb4 modification4 initialisation initialisation_pondFS allongement2 opening calculeffort_Zhan\
+BIBOBJ =misezero4 miseajourPondFS resolution4 fonction_BiCGSTAB stockagec4  remonteb4 modification4 initialisation initialisation_pondFS allongement2 opening calculeffort_Zhan\
 	transnoeud surf_filtree flexion2 fermeture2 libere_memoire pliage_triangle affectation_ze_rang\
 	pliage_barre_pardiso2_3 pliage_barre_pardiso4 affectation_pardiso affectation_ia affectation\
 	trouve_valeur modif_pardiso new_coor cut_triangle basic_bar_drag1 ballast_calcul2 deck_contact\

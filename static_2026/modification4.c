@@ -11,7 +11,7 @@ void modification4()
 	{
     		if ( wl[zr]!=99 )  /*condition au limite fixe sur la coordonnee zr*/
 		{
-			if (Structure.type_solver == 1)
+			if ((Structure.type_solver == 1 || Structure.type_solver == 3))
 			{
 	      			for (zg = zr-1; zg >= rang[4][zr]; zg--) ze[zr][eca-zr+zg] = 0.0;/*traitement de la partie gauche de la ligne zr */
       				for (zg = zr+1; zg <= rang[2][zr]; zg++) ze[zr][eca-zr+zg] = 0.0;/*traitement de la partie droite de la ligne zr */

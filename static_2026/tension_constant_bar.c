@@ -47,7 +47,7 @@ void tension_constant_bar()
 			  	wd[2] = rl*dx*dy;                       /*raideur [1][2], [2][1], [5][4] et [4][5] , -raideur [5][1], [4][2], [2][4] et [1][5]*/
 			  	wd[3] = rl*dx*dz;                       /*raideur [1][3], [3][1], [6][4] et [4][6] , -raideur [6][1], [1][6], [4][3] et [3][4]*/
 			  	wd[5] = rl*dy*dz;                       /*raideur [2][3], [3][2], [6][5] et [5][6] , -raideur [6][2], [2][6], [5][3] et [3][5]*/
-				if (Structure.type_solver == 1)
+				if ((Structure.type_solver == 1 || Structure.type_solver == 3))
 					{
 					ze[zh  ][eca  ] += wd[1];    	ze[zh  ][eca+1] += wd[2];    	ze[zh  ][eca+2] += wd[3];
 					ze[zh+1][eca-1] += wd[2];    	ze[zh+1][eca  ] += wd[4];    	ze[zh+1][eca+1] += wd[5];
@@ -126,7 +126,7 @@ void tension_constant_bar()
 			  	wd[2] = -(dx*dy*t_lim)/(dr*dr*dr);          /*raideur [1][2], [2][1], [5][4] et [4][5] , -raideur [5][1], [4][2], [2][4] et [1][5]*/
 			  	wd[3] = -(dx*dz*t_lim)/(dr*dr*dr);          /*raideur [1][3], [3][1], [6][4] et [4][6] , -raideur [6][1], [1][6], [4][3] et [3][4]*/
 			  	wd[5] = -(dy*dz*t_lim)/(dr*dr*dr);          /*raideur [2][3], [3][2], [6][5] et [5][6] , -raideur [6][2], [2][6], [5][3] et [3][5]*/
-				if (Structure.type_solver == 1)
+				if ((Structure.type_solver == 1 || Structure.type_solver == 3))
 					{
 					ze[zh  ][eca  ] += wd[1];    	ze[zh  ][eca+1] += wd[2];    	ze[zh  ][eca+2] += wd[3];
 					ze[zh+1][eca-1] += wd[2];    	ze[zh+1][eca  ] += wd[4];    	ze[zh+1][eca+1] += wd[5];

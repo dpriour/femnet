@@ -632,7 +632,7 @@ void pliage_triangle4()
 		printf("%6.3lf ",f_z1);printf("%6.3lf ",f_z2);printf("%6.3lf ",f_z3);printf("%6.3lf ",f_z4);
 		printf("Aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaal %6.3lf \n",Alpha);
 		}*/
-						if (Structure.type_solver == 1)
+						if ((Structure.type_solver == 1 || Structure.type_solver == 3))
 						{
 							/*rangement de la raideur elementaire dans la matrice globale*/
 							/*et Calcul des bornes pour chaque ligne de la matrice de raideur globale*/

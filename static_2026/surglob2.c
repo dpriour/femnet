@@ -80,7 +80,7 @@ void surglob2()
       			}
       			TEST_fin*/    		
 
-		if (Structure.type_solver == 1)
+		if ((Structure.type_solver == 1 || Structure.type_solver == 3))
 		{
 			/* Mise a jour de la matrice de raideur globale*/
 			for (zl = 1; zl<= 9; zl++)

@@ -51,6 +51,8 @@ we : raideur et raideur additionnelle dans un élément, une nappe de filet ou u
 
 ze : matrice raideur
 
+ze(i,eca-i+j) = K(i,j)
+
 te : Effort tangentiel local dans les éléments
 ne : Effort normal local dans les éléments
 
@@ -1009,7 +1011,15 @@ input link_flexion_elem 1 2
 //reduire, saisircombinaison de touches, Ctrl+Shift+d, valider
 
 //solver is gauss by default :  type_solver, if the solver is pardiso use (WARNING: not working!!)
+//Gauss is used when
+input type_solver 1
+//pardiso is used when
 input type_solver 2
+//BicGSTAB is used when
+input type_solver 3
+
+When input_solver is not used, Gauss is the default method
+pardiso is not running (WARNING). BiCGSTAB is not efficientfor 1000 nodes
 
 //to ensure that cables remain in contact with the bottom (more exacly at a distance less that the radius of the cable
 //in the following line 2 cables (4 and 7) hve to renain ins contact with the bottom otherwies this case is remove of the optimisation process

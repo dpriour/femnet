@@ -148,7 +148,7 @@ void raideur_coulisses()
     					wt_modi[3*noeud2-0] += dz/Coulisse[zi].longueur[zj]*Coulisse[zi].wt;
     					}
   	
-				if (Structure.type_solver == 1)
+				if ((Structure.type_solver == 1 || Structure.type_solver == 3))
 				{
 	  				/*calcul des raideurs par difference finies aux noeuds*/
 	    				for (zj = 1 ; zj<= Coulisse[zi].nb_noeud + 2; zj++) 

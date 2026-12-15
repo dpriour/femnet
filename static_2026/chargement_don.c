@@ -2764,18 +2764,19 @@ if (Structure.version == 2)
 				}
 			if (strcmp(chaine,"type_solver") == 0)
 				{
-				//input type_solver : 1 for gauss, 2 for pardiso 
+				// type_solver: 1 for Gauss, 2 for Pardiso, 3 for BiCGSTAB
 				itmp = fscanf(fic,"%d",&Structure.type_solver);			
 				if (Structure.type_solver == 1) printf("The solver is gauss\n");
 				if (Structure.type_solver == 2) printf("The solver is pardiso\n");
+				if (Structure.type_solver == 3) printf("The solver is BiCGSTAB\n");
 				if (Structure.type_solver < 1) 
 					{
-					printf("type_solver must be > 0 and < 3\n");
+					printf("type_solver must be 1, 2 or 3\n");
 					exit(0);
 					}
-				if (Structure.type_solver > 2) 
+				if (Structure.type_solver > 3) 
 					{
-					printf("type_solver must be > 0 and < 3\n");
+					printf("type_solver must be 1, 2 or 3\n");
 					exit(0);
 					}
 				}

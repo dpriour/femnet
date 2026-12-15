@@ -66,7 +66,7 @@ printf("effort selon x au noeud1 = %lf \n",-dx/Dist*effort);
 				k13 = dx/Dist3*dz*Raid;
 				k23 = dy/Dist3*dz*Raid;
     				/*raideur[coord2][coord1] equivalent a ze[coord2][eca-coord2+coord1]*/
-				if (Structure.type_solver == 1)
+				if ((Structure.type_solver == 1 || Structure.type_solver == 3))
 				{
 					ze[co1][eca-co1+co1] += k11;	ze[co1][eca-co1+co2] += k12;	ze[co1][eca-co1+co3] += k13;
 					ze[co1][eca-co1+co4] -= k11;	ze[co1][eca-co1+co5] -= k12;	ze[co1][eca-co1+co6] -= k13;

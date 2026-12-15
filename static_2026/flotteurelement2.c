@@ -64,7 +64,7 @@ void flotteurelement2()
 	      			d5= -d2;
 	      			d6= wf[no3] *(Element[zi].lgrepos/dz/dz - 1/Element[zi].lgrepos);
 
-				if (Structure.type_solver == 1)
+				if ((Structure.type_solver == 1 || Structure.type_solver == 3))
 				{
 		      			ze[no3][eca        -2] += CC*d1*lmouillee/Element[zi].lgrepos -CC*d1 +CC*lmouillee*lmouillee*dx/2/Element[zi].lgrepos/Element[zi].lgrepos/Element[zi].lgrepos;
 		      			ze[no3][eca        -1] += CC*d2*lmouillee/Element[zi].lgrepos -CC*d2 +CC*lmouillee*lmouillee*dy/2/Element[zi].lgrepos/Element[zi].lgrepos/Element[zi].lgrepos;
@@ -115,7 +115,7 @@ void flotteurelement2()
 	      			d5 = -d5;
 	      			d6 = Element[zi].lgrepos/dz + wf[no6]/Element[zi].lgrepos - wf[no6]*Element[zi].lgrepos/dz/dz;
 	      
-				if (Structure.type_solver == 1)
+				if ((Structure.type_solver == 1 || Structure.type_solver == 3))
 				{
 		      			ze[no3][eca-2        ] += -CC*lmouillee*(d1 + lmouillee*dx/Element[zi].lgrepos/Element[zi].lgrepos)/2/Element[zi].lgrepos;
 		      			ze[no3][eca-1        ] += -CC*lmouillee*(d2 + lmouillee*dy/Element[zi].lgrepos/Element[zi].lgrepos)/2/Element[zi].lgrepos;

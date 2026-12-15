@@ -73,7 +73,7 @@ void damping_coulisse()
   			/*printf("deltat = %lf \n",deltat);*/
   		
   			base9( -beta2, 2, -alpha3,  3,  9, we);
-			if (Structure.type_solver == 1)
+			if ((Structure.type_solver == 1 || Structure.type_solver == 3))
 			{
 				/* Mise a jour de la matrice de raideur globale  */
 	

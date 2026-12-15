@@ -12,7 +12,7 @@ void transnoeud()
 	int    elem,zi,zj,zimini,zjmini,nb_inf;
 	double rai,mini;
 	
-	if (Structure.type_solver == 1)
+	if ((Structure.type_solver == 1 || Structure.type_solver == 3))
 	{
 		//nb_inf = 0;
 		for (elem = 1; elem<= NOMBRE_NOEUDS; elem++)

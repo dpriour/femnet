@@ -1455,7 +1455,7 @@ void pres_pris_elem3(int elem, double pression, double frontx)
     	for (zl = 1; zl<= 9; zl++) wasurf[yc(elem,zl)] += wae[zl];
 
 	/* Mise a jour de la matrice de raideur globale*/
-	if (Structure.type_solver == 1)
+	if ((Structure.type_solver == 1 || Structure.type_solver == 3))
 	{
 		for (zl = 1; zl<= 9; zl++)
 			{

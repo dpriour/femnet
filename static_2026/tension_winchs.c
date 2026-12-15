@@ -55,7 +55,7 @@ void tension_winchs()
 				zh = 3*noeud1-2;
 				zi = 3*noeud2-2;
 				
-				if (Structure.type_solver == 1)
+				if ((Structure.type_solver == 1 || Structure.type_solver == 3))
 				{
 					ze[zh  ][eca  ] += wd[1];    	ze[zh  ][eca+1] += wd[2];    	ze[zh  ][eca+2] += wd[3];
 					ze[zh+1][eca-1] += wd[2];    	ze[zh+1][eca  ] += wd[4];    	ze[zh+1][eca+1] += wd[5];
@@ -192,7 +192,7 @@ void tension_winchs()
 				zh = 3*noeud1-2;
 				zi = 3*noeud2-2;
 				
-				if (Structure.type_solver == 1)
+				if ((Structure.type_solver == 1 || Structure.type_solver == 3))
 				{
 					ze[zh  ][eca  ] += wd[1];    	ze[zh  ][eca+1] += wd[2];    	ze[zh  ][eca+2] += wd[3];
 					ze[zh+1][eca-1] += wd[2];    	ze[zh+1][eca  ] += wd[4];    	ze[zh+1][eca+1] += wd[5];
@@ -340,7 +340,7 @@ void tension_winchs()
 			zh = 3*noeud1-2;
 			zi = 3*noeud2-2;
 			
-			if (Structure.type_solver == 1)
+			if ((Structure.type_solver == 1 || Structure.type_solver == 3))
 			{
 				ze[zh  ][eca  ] += wd[1];    	ze[zh  ][eca+1] += wd[2];    	ze[zh  ][eca+2] += wd[3];
 				ze[zh+1][eca-1] += wd[2];    	ze[zh+1][eca  ] += wd[4];    	ze[zh+1][eca+1] += wd[5];

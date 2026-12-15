@@ -90,7 +90,7 @@ void spheric_limit1()
 	      			wanoeud[3*zi-2]	+= Ff[1];
 	      			wanoeud[3*zi-1]	+= Ff[2];
 	      			wanoeud[3*zi-0]	+= Ff[3];
-				if (Structure.type_solver == 1)
+				if ((Structure.type_solver == 1 || Structure.type_solver == 3))
 				{
 	      				ze[3*zi-2][eca+0] += Ke[1][1];
 	      				ze[3*zi-2][eca+1] += Ke[1][2];

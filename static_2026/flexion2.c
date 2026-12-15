@@ -507,7 +507,7 @@ void flexion2()
 	  				}
 	  			}*/
 					
-			if (Structure.type_solver == 1)
+			if ((Structure.type_solver == 1 || Structure.type_solver == 3))
 			{
 				/*rangement de la raideur elementaire dans la matrice globale*/
 				/*et Calcul des bornes pour chaque ligne de la matrice de raideur globale*/

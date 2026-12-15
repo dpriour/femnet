@@ -16,7 +16,7 @@ void flotteur2()
     if ((Noeud[zi].lonz > 0.0) && (wf[3*zi] <= mh[3*zi]) && (wf[3*zi] + Noeud[zi].lonz >= mh[3*zi]))
     {
       wanoeud[3*zi]      += RHO * G * fabs(Noeud[zi].lonx * Noeud[zi].lony * (mh[3*zi] - wf[3*zi]));
-	if (Structure.type_solver == 1)
+	if ((Structure.type_solver == 1 || Structure.type_solver == 3))
 	{
 		ze[3*zi][eca] += RHO * G * fabs(Noeud[zi].lonx * Noeud[zi].lony);
 	}
@@ -45,7 +45,7 @@ void flotteur2()
     {
       /* lest flottant */
       wanoeud[3*zi]      += RHO * G * fabs(Noeud[zi].lonx * Noeud[zi].lony * (mh[3*zi] - Noeud[zi].lonz - wf[3*zi]));
-	if (Structure.type_solver == 1)
+	if ((Structure.type_solver == 1 || Structure.type_solver == 3))
 	{
 		ze[3*zi][eca] += RHO * G * fabs(Noeud[zi].lonx * Noeud[zi].lony);
 	}
