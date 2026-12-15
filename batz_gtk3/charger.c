@@ -4250,6 +4250,7 @@ void mesure_defaut_discretisation()
 	int sommet1,sommet2,sommet3,som1,som2,som3;
 	double defaut,defa[4],min_defa,nol,mol,nil,mil,defaut_max,defaut_mean;
 	
+	printf("If defaut = 0 the default is large, if defaut = 1 defaut is small\n");
 	for (ni=1;ni<=NOMBRE_SURFACES;ni++)
 		{
 		nj = 0;		/*numero du premier   triangle voisin de ni*/
@@ -4260,9 +4261,9 @@ void mesure_defaut_discretisation()
  		sommet1 = Surface[ni].extremite[1];
   		sommet2 = Surface[ni].extremite[2];
   		sommet3 = Surface[ni].extremite[3];
-  		/*longueurs tendues des fils u rt v*/
-  		nil = sqrt(Surface[ni].nx*Surface[ni].nx + Surface[ni].ny*Surface[ni].ny + Surface[ni].nz*Surface[ni].nz);
-  		mil = sqrt(Surface[ni].mx*Surface[ni].mx + Surface[ni].my*Surface[ni].my + Surface[ni].mz*Surface[ni].mz);
+  		/*longueurs tendues des fils u et v*/
+  		nil = sqrt(Surface[ni].nx*Surface[ni].nx + Surface[ni].ny*Surface[ni].ny + Surface[ni].nz*Surface[ni].nz);	//u length
+  		mil = sqrt(Surface[ni].mx*Surface[ni].mx + Surface[ni].my*Surface[ni].my + Surface[ni].mz*Surface[ni].mz);	//v length
 		for (no=1;no<=NOMBRE_SURFACES;no++)
 			{
 			if ((Surface[no].type == Surface[ni].type) && (no != ni))
@@ -4292,13 +4293,11 @@ void mesure_defaut_discretisation()
 				if (voisin == 1)
   					{
   					nb = nb + 1;
-  					/*
-  					defa[nb] = Surface[no].Nx*Surface[ni].Nx + Surface[no].Ny*Surface[ni].Ny + Surface[no].Nz*Surface[ni].Nz;
-  					*/
-  					/*longueurs tendues des fils u rt v*/
-  					nol = sqrt(Surface[no].nx*Surface[no].nx + Surface[no].ny*Surface[no].ny + Surface[no].nz*Surface[no].nz);
-  					mol = sqrt(Surface[no].mx*Surface[no].mx + Surface[no].my*Surface[no].my + Surface[no].mz*Surface[no].mz);
-					defa[nb] = ((Surface[no].nx*Surface[ni].nx + Surface[no].ny*Surface[ni].ny + Surface[no].nz*Surface[ni].nz) / nol / nil
+  					//no et ni sont voisin
+  					/*longueurs tendues des fils u et v*/
+  					nol = sqrt(Surface[no].nx*Surface[no].nx + Surface[no].ny*Surface[no].ny + Surface[no].nz*Surface[no].nz); 	//u length
+  					mol = sqrt(Surface[no].mx*Surface[no].mx + Surface[no].my*Surface[no].my + Surface[no].mz*Surface[no].mz);	//v length
+					defa[nb] = ((Surface[no].nx*Surface[ni].nx + Surface[no].ny*Surface[ni].ny + Surface[no].nz*Surface[ni].nz) /nol /nil
 						 +  (Surface[no].mx*Surface[ni].mx + Surface[no].my*Surface[ni].my + Surface[no].mz*Surface[ni].mz) /mol /mil) 
 						 / 2.0;
 					}

@@ -142,77 +142,77 @@ int lecturesta(char *nomfichier)
   			{
  			do  c=fgetc(f1); while (c !=':');	
 			fscanf(f1,"%lf ",&Sortie_texte.valeur_distance[pa]);
-			printf("Sortie_texte.valeur_distance[pa] %8.2lf \n",Sortie_texte.valeur_distance[pa]);
+			printf("Sortie_texte.valeur_distance[%d] %8.2lf m\n",pa,Sortie_texte.valeur_distance[pa]);
   			}
   		
   		for( pa = 1 ; pa <= Sortie_texte.nb_effort ; pa++ )
   			{
  			do  c=fgetc(f1); while (c !=':');	
 			fscanf(f1,"%lf ",&Sortie_texte.valeur_effort[pa]);
-			printf("Sortie_texte.valeur_effort[pa] %8.2lf \n",Sortie_texte.valeur_effort[pa]);
+			printf("Sortie_texte.valeur_effort[%d] %8.2lf N\n",pa,Sortie_texte.valeur_effort[pa]);
   			}
   		
   		for( pa = 1 ; pa <= Sortie_texte.nb_tension_element ; pa++ )
   			{
  			do  c=fgetc(f1); while (c !=':');	
 			fscanf(f1,"%lf ",&Sortie_texte.valeur_tension[pa]);
-			printf("Sortie_texte.valeur_tension[pa] %8.2lf \n",Sortie_texte.valeur_tension[pa]);
+			printf("Sortie_texte.valeur_tension[%d] %8.2lf N\n",pa,Sortie_texte.valeur_tension[pa]);
   			}
   		
   		for( pa = 1 ; pa <= Sortie_texte.nb_tension_coulisse ; pa++ )
   			{
  			do  c=fgetc(f1); while (c !=':');	
 			fscanf(f1,"%lf ",&Sortie_texte.valeur_tension_coulisse[pa]);
-			printf("Sortie_texte.valeur_tension_coulisse[pa] %8.2lf \n",Sortie_texte.valeur_tension_coulisse[pa]);
+			printf("Sortie_texte.valeur_tension_coulisse[%d] %8.2lf N\n",pa,Sortie_texte.valeur_tension_coulisse[pa]);
   			}
  		
   		for( pa = 1 ; pa <= Sortie_texte.nb_position ; pa++ )
   			{
  			do  c=fgetc(f1); while (c !=':');	
 			fscanf(f1,"%lf ",&Sortie_texte.valeur_position[pa]);
-			printf("Sortie_texte.valeur_position[pa] %8.2lf \n",Sortie_texte.valeur_position[pa]);
+			printf("Sortie_texte.valeur_position[%d] %8.2lf m\n",pa,Sortie_texte.valeur_position[pa]);
   			}
   		
   		if(Sortie_texte.bottom_drag == 1)
   			{
  			do  c=fgetc(f1); while (c !=':');	
 			fscanf(f1,"%lf ",&Sortie_texte.valeur_bottom_drag);
-			printf("Sortie_texte.valeur_bottom_drag %8.2lf \n",Sortie_texte.valeur_bottom_drag);
+			printf("Sortie_texte.valeur_bottom_drag %8.2lf N\n",Sortie_texte.valeur_bottom_drag);
   			}
   		
   		if(Sortie_texte.catch_drag == 1)
   			{
  			do  c=fgetc(f1); while (c !=':');	
 			fscanf(f1,"%lf ",&Sortie_texte.valeur_catch_drag);
-			printf("Sortie_texte.valeur_catch_drag %8.2lf \n",Sortie_texte.valeur_catch_drag);
+			printf("Sortie_texte.valeur_catch_drag %8.2lf N\n",Sortie_texte.valeur_catch_drag);
   			}
   		
   		if(Sortie_texte.element_drag == 1)
   			{
  			do  c=fgetc(f1); while (c !=':');	
 			fscanf(f1,"%lf ",&Sortie_texte.valeur_element_drag);
-			printf("Sortie_texte.valeur_element_drag %8.2lf \n",Sortie_texte.valeur_element_drag);
+			printf("Sortie_texte.valeur_element_drag %8.2lf N\n",Sortie_texte.valeur_element_drag);
   			}
   		
   		if(Sortie_texte.surface_drag == 1)
   			{
  			do  c=fgetc(f1); while (c !=':');	
 			fscanf(f1,"%lf ",&Sortie_texte.valeur_surface_drag);
-			printf("Sortie_texte.valeur_surface_drag %8.2lf \n",Sortie_texte.valeur_surface_drag);
+			printf("Sortie_texte.valeur_surface_drag %8.2lf N\n",Sortie_texte.valeur_surface_drag);
   			}
   		
   		if(Sortie_texte.node_drag == 1)
   			{
  			do  c=fgetc(f1); while (c !=':');	
 			fscanf(f1,"%lf ",&Sortie_texte.valeur_node_drag);
-			printf("Sortie_texte.valeur_node_drag %8.2lf \n",Sortie_texte.valeur_node_drag);
+			printf("Sortie_texte.valeur_node_drag %8.2lf N\n",Sortie_texte.valeur_node_drag);
   			}
   		
   		if(Sortie_texte.effort_structure == 1)
   			{
  			do  c=fgetc(f1); while (c !=':');	
 			fscanf(f1,"%lf %lf %lf",&Sortie_texte.valeur_effort_structure[1],&Sortie_texte.valeur_effort_structure[2],&Sortie_texte.valeur_effort_structure[3]);
-			printf("Sortie_texte.valeur_effort_structure %lf %lf %lf \n",Sortie_texte.valeur_effort_structure[1],Sortie_texte.valeur_effort_structure[2],Sortie_texte.valeur_effort_structure[3]);
+			printf("Sortie_texte.valeur_effort_structure %lf N %lf N %lf N\n",Sortie_texte.valeur_effort_structure[1],Sortie_texte.valeur_effort_structure[2],Sortie_texte.valeur_effort_structure[3]);
   			}
   		
   		if(Sortie_texte.diametre_prise == 1)
@@ -237,7 +237,7 @@ int lecturesta(char *nomfichier)
   			{
  			do  c=fgetc(f1); while (c !=':');	
 			fscanf(f1,"%lf ",&Sortie_texte.valeur_vitesse_courant);
-			printf("Sortie_texte.valeur_vitesse_courant %8.2lf \n",Sortie_texte.valeur_vitesse_courant);
+			printf("Sortie_texte.valeur_vitesse_courant %8.2lf m/s\n",Sortie_texte.valeur_vitesse_courant);
   			}
   		if(Sortie_texte.surface_filtree == 1)
   			{
@@ -249,7 +249,7 @@ int lecturesta(char *nomfichier)
   			{
  			do  c=fgetc(f1); while (c !=':');	
 			fscanf(f1,"%lf ",&Sortie_texte.valeur_longueur_cable[pa]);
-			printf("Sortie_texte.valeur_longueur_cable[pa] %8.2lf \n",Sortie_texte.valeur_longueur_cable[pa]);
+			printf("Sortie_texte.valeur_longueur_cable[%d] %8.2lf m\n",Sortie_texte.valeur_longueur_cable[pa]);
 			}/**/
 
 		printf("Sortie_texte.inner_surface %d \n",Sortie_texte.inner_surface);
@@ -264,9 +264,9 @@ int lecturesta(char *nomfichier)
 			fscanf(f1,"%lf ",&Prise.Ox);
 			fscanf(f1,"%lf ",&Prise.Oy);
 			fscanf(f1,"%lf ",&Prise.Oz);
-			printf("Prise.radial_radius %8.3lf ",Prise.radial_radius);
-			printf("Prise.axial_radius %8.3lf ",Prise.axial_radius);
-			printf("Prise.distance_front %8.3lf \n",Prise.distance_front);
+			printf("Prise.radial_radius %8.3lf m ",Prise.radial_radius);
+			printf("Prise.axial_radius %8.3lf m ",Prise.axial_radius);
+			printf("Prise.distance_front %8.3lf m\n",Prise.distance_front);
   			Prise.front = Prise.Ox + Prise.distance_front;
   			frontx = Prise.front;
   			}

@@ -552,7 +552,6 @@ void dessiner_contour_element3()
 	double ext1[4],ext2[4];
 
 
-
 	
 	/*printf("NOMBRE_SURFACES = %8d NOMBRE_ELEMENTS = %8d   \n",NOMBRE_SURFACES,NOMBRE_ELEMENTS);*/
 	for (no=1;no<=NOMBRE_SURFACES+NOMBRE_SURF_HEXA+NOMBRE_ELEMENTS+NOMBRE_COULISSES;no++)
@@ -994,18 +993,6 @@ void draw_contour_element3(int pa)
 	double ext1[4],ext2[4];
 	int panel;
 	double period,diameter;
-
-	//printf("draw_contour_element3 pa %4d\n",pa);
-
-   	/*for (zi = 1 ; zi<= NOMBRE_ELEMENTS; zi++) 
-    		{
-	    	printf("element %d extr1 %lf %lf %lf \n",zi,Noeud[Element[zi].extremite[1]].x,Noeud[Element[zi].extremite[1]].y,Noeud[Element[zi].extremite[1]].z);
- 	    	printf("element %d extr2 %lf %lf %lf \n",zi,Noeud[Element[zi].extremite[2]].x,Noeud[Element[zi].extremite[2]].y,Noeud[Element[zi].extremite[2]].z);
-     		}*/
-
-
-
-
 	
 	deb = Element[pa].extremite[1];	fin = Element[pa].extremite[2];
 	ext1[1] = Noeud[deb].x;		ext1[2] = Noeud[deb].y;		ext1[3] = Noeud[deb].z;
@@ -1067,14 +1054,11 @@ void draw_contour_element3(int pa)
 	if(Element[pa].type > 0)
 		{
 		//the bar belongs to a cable
-		if ((TypeElement[Element[pa].type].flag_dessin != 0) && (Element[pa].flag_dessin != 0))
+		//if ((TypeElement[Element[pa].type].flag_dessin != 0) && (Element[pa].flag_dessin != 0))
+		if (TypeElement[Element[pa].type].flag_dessin != 0)
 			{	
 			condition_draw_contour_element3 = 1;	//draw
-			//flag_draw_contour_element3 = Element[pa].flag_dessin;
-			//flag_draw_contour_element3 = Element[Element[pa].type].flag_dessin;
 			flag_draw_contour_element3 = TypeElement[Element[pa].type].flag_dessin;
- 			//printf("TypeElement[%4d].flag_dessin %4d\n",pa,TypeElement[Element[pa].type].flag_dessin);/**/
-			//printf("pa %6d type %4d Element[pa].flag_dessin %4d Element[Element[pa].type].flag_dessin %4d\n",pa,Element[pa].type,Element[pa].flag_dessin,Element[Element[pa].type].flag_dessin);
 			}
 		}
 	else
@@ -1087,20 +1071,11 @@ void draw_contour_element3(int pa)
 			}
 		}
 
+	//printf("pa %d condition_draw_contour_element3 %d  \n",pa,condition_draw_contour_element3);/**/
 	if (condition_draw_contour_element3 == 1)
 		{
 		if (TypeElement[Element[pa].type].flag_dessin == -1)
 			{
-			//printf("pa %4d Element[pa].type %4d typeflag %4d \n",pa,Element[pa].type,TypeElement[Element[pa].type].flag_dessin);
-			/*	
-			for (zj = 1; zj<= NOMBRE_ELEMENTS; zj++)
-				{
-				//draw_segment_color(Element[zj].flag_dessin
-				deb = Element[zj].extremite[1];
-				fin = Element[zj].extremite[2];
-				draw_segment_color(flag_draw_contour_element3, Noeud[deb].x, Noeud[deb].y, Noeud[fin].x, Noeud[fin].y);
-				}
-			*/
 			for (zj=1;zj<=20;zj++)
 				{
 				alpha = (zj -1)*2*PI/20;
@@ -1138,15 +1113,10 @@ void draw_contour_element3(int pa)
 				x3 = ext2[1] + cos(alpha) * V[1] + sin(alpha) * W[1];	y3 = ext2[2] + cos(alpha) * V[2] + sin(alpha) * W[2];
 				x4 = ext2[1] + cos( betaa) * V[1] + sin( betaa) * W[1];	y4 = ext2[2] + cos( betaa) * V[2] + sin( betaa) * W[2];
 				draw_segment_color(flag_draw_contour_element3, x3, y3, x4, y4);	/*back circle*/
-				/*printf("zj %d xy %lf %lf %lf %lf\n",zj,x3,y3,x4,y4);*/
 				}
 			}
 		else
 			{
-			//printf("pb %4d flag_draw_contour_element3 %4d \n",pa,flag_draw_contour_element3);
-	 		//printf("ext1xyz %lf %lf %lf ",ext1[1],ext1[2],ext1[3]);
-	 		//printf("ext2xyz %lf %lf %lf \n",ext2[1],ext2[2],ext2[3]);
-			//draw_segment_color(1, ext1[1],ext1[2], ext2[1],ext2[2]);	/*black*/
 			for (zj=1;zj<=20;zj++)
 				{
 				alpha = (zj -1)*2*PI/20;
@@ -1184,7 +1154,6 @@ void draw_contour_element3(int pa)
 				x3 = ext2[1] + cos(alpha) * V[1] + sin(alpha) * W[1];	y3 = ext2[2] + cos(alpha) * V[2] + sin(alpha) * W[2];
 				x4 = ext2[1] + cos( betaa) * V[1] + sin( betaa) * W[1];	y4 = ext2[2] + cos( betaa) * V[2] + sin( betaa) * W[2];
 				draw_segment_color(flag_draw_contour_element3, x3, y3, x4, y4);	/*back circle*/
-				/*printf("zj %d xy %lf %lf %lf %lf\n",zj,x3,y3,x4,y4);*/
 				}
 			}
 		}
@@ -4536,10 +4505,11 @@ void dessiner_cube_size()
 		if(Element[no].type > 0)
 			{
 			//the bar belongs to a cable
-			if ((TypeElement[Element[no].type].flag_dessin != 0) && (Element[no].flag_dessin != 0))
+			//if ((TypeElement[Element[no].type].flag_dessin != 0) && (Element[no].flag_dessin != 0))
+			if (TypeElement[Element[no].type].flag_dessin != 0)
 				{	
 				condition = 1;	//draw
-				flag = Element[no].flag_dessin;
+				flag = TypeElement[Element[no].type].flag_dessin;
 				volume = Element[no].lgrepos * PI * Element[no].diametrehydro * Element[no].diametrehydro / 4.0;
 				}
 			}

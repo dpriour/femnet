@@ -15,9 +15,9 @@ void dessiner()
 	
 	if ((Flag_Fichier_final_charge == 1) || (Flag_Fichier_initial_charge == 1))
 		{
-		printf("avant lecture_des \n");/**/
+		/*printf("avant lecture_des \n");*/
 		lecture_des(); /*lecture des ordres de dessin*/
-		printf("apres lecture_des \n");/**/
+		/*printf("apres lecture_des \n");*/
 		}
 
 	ClearDrawArea();
@@ -252,7 +252,8 @@ void dessiner()
 			if(Element[pa].type > 0)
 				{
 				//the bar belongs to a cable
-				if ((TypeElement[Element[pa].type].flag_dessin != 0) && (Element[pa].flag_dessin != 0))
+				//if ((TypeElement[Element[pa].type].flag_dessin != 0) && (Element[pa].flag_dessin != 0))
+				if (TypeElement[Element[pa].type].flag_dessin != 0)
 					{	
 					condition_draw_element = 1;	//draw
 					}
@@ -268,7 +269,7 @@ void dessiner()
 			
 			
 			//printf("dessiner_ps pa %4d Element[pa].type %4d typeflag %4d flag %4d ",pa,Element[pa].type,TypeElement[Element[pa].type].flag_dessin,Element[pa].flag_dessin);
-			//printf("no %4d pa %4d condition_draw_element %4d\n",no,pa,condition_draw_element);
+			//printf("noooooooooooooo %4d pa %4d condition_draw_element %4d\n",no,pa,condition_draw_element);
 			if (condition_draw_element == 1)
 				{	
 				if (GetMenuItemChecked(w[9]) == 1)  draw_contour_element3(pa);
@@ -408,6 +409,7 @@ void dessiner2()
 
 	mode = GetMenuItemChecked(w[80]);	if (mode == 1) dessiner_nb_mailles();
 	mode = GetMenuItemChecked(w[9]);	if (mode == 1) dessiner_contour_element3();
+printf("maaaaaade %d\n",mode);
 	mode = GetMenuItemChecked(w[90]);	if (mode == 1) dessiner_contour_noeud();
 	mode = GetMenuItemChecked(w[70]);	if (mode == 1) dessiner_contour_coulisse();
 	mode = GetMenuItemChecked(w[87]);	if (mode == 1) dessiner_contour_winch();

@@ -2961,20 +2961,18 @@ void lecture_don(char *nomfichier)
 	strcpy(tonom,nomfichier);
 	strcat(tonom,".des");
 	f3 = fopen(tonom,"w");
-	/*f3 = fopen("dessin.txt","w");*/
    	if (f3 == NULL) 
   		{ 
   		printf("* creer_fichier_des * impossible d ouvrir le fichier %s\n",tonom);
   	  	exit(0);
   		}
-	//for (pa=1;pa<=NbTypesurf;pa++)		fprintf(f3,"pa %3d :  %3d\n",pa,panneau[pa].flag_dessin);	fprintf(f3,"\n");
 	for (pa=1;pa<=NbTypesurf;pa++)		fprintf(f3,"pa %3d :  %3d\n",pa,panneau[pa].flag_dessin);	fprintf(f3,"\n");
 	for (pa=1;pa<=NbTypesurfHexa;pa++)	fprintf(f3,"he %3d : 1\n",pa);	fprintf(f3,"\n");
 	for (pa=1;pa<=NbTypeelem;pa++)		fprintf(f3,"el %3d :  %3d\n",pa,TypeElement[pa].flag_dessin);	fprintf(f3,"\n");
 	for (pa=1;pa<=NOMBRE_COULISSES;pa++)	fprintf(f3,"co %3d : 1\n",pa);	fprintf(f3,"\n");
 	for (pa=1;pa<=NOMBRE_WINCHS;pa++)	fprintf(f3,"wi %3d : 1\n",pa);	fprintf(f3,"\n");
-	for (pa=1;pa<=NOMBRE_ELEMENTS;pa++)	fprintf(f3,"ba %3d : 10\n",pa);	fprintf(f3,"\n");
-	for (pa=1;pa<=NOMBRE_NOEUDS;pa++)	fprintf(f3,"pt %3d : 9\n",pa);	fprintf(f3,"\n");
+	//for (pa=1;pa<=NOMBRE_ELEMENTS;pa++)	fprintf(f3,"ba %3d : 10\n",pa);	fprintf(f3,"\n");
+	//for (pa=1;pa<=NOMBRE_NOEUDS;pa++)	fprintf(f3,"pt %3d : 9\n",pa);	fprintf(f3,"\n");
 	fclose(f3);
 	}
 
@@ -3004,9 +3002,7 @@ void lecture_des()
 	printf("debut lecture_des NbTypesurfHexa %d\n",NbTypesurfHexa);
 	printf("debut lecture_des NbTypeelem %d\n",NbTypeelem);
 	printf("debut lecture_des NOMBRE_COULISSES %d\n",NOMBRE_COULISSES);
-	printf("debut lecture_des NOMBRE_WINCHS %d\n",NOMBRE_WINCHS);
-	printf("debut lecture_des NOMBRE_ELEMENTS %d\n",NOMBRE_ELEMENTS);
-	printf("debut lecture_des NOMBRE_NOEUDS %d\n",NOMBRE_NOEUDS);*/
+	printf("debut lecture_des NOMBRE_WINCHS %d\n",NOMBRE_WINCHS);*/
     	for (pa=1;pa<=NbTypesurf;pa++)
     		{
     		do  c=fgetc(fic); while (c !=':'); 
@@ -3021,8 +3017,6 @@ void lecture_des()
     		{
     		do  c=fgetc(fic); while (c !=':'); 
     		fscanf(fic,"%d\n",&TypeElement[pa].flag_dessin);
- 		//printf("TypeElement[%4d].flag_dessin %4d\n",pa,TypeElement[pa].flag_dessin);/**/
-   		
 		}
     	for (pa=1;pa<=NOMBRE_COULISSES;pa++)
     		{
@@ -3034,67 +3028,13 @@ void lecture_des()
     		do  c=fgetc(fic); while (c !=':'); 
     		fscanf(fic,"%d\n",&Winch[pa].flag_dessin);
     		}
- 	//printf("Structure.symetry %4d\n",Structure.symetry);/**/
-	if (Structure.symetry == 0)
-		{
-		for (pa=1;pa<=NOMBRE_ELEMENTS;pa++)
-			{
-	    		do  c=fgetc(fic); while (c !=':'); 
-	    		fscanf(fic,"%d\n",&Element[pa].flag_dessin);
-			}
-		}
-	if ((Structure.symetry == 1) || (Structure.symetry == 2) || (Structure.symetry == 4))
-		{
-		for (pa=1;pa<=NOMBRE_ELEMENTS/2;pa++)
-			{
-	    		do  c=fgetc(fic); while (c !=':'); 
-	    		fscanf(fic,"%d\n",&Element[pa].flag_dessin);
-	    		Element[pa+NOMBRE_ELEMENTS/2].flag_dessin = Element[pa].flag_dessin;
-			}
-		}
-	if ((Structure.symetry == 3) || (Structure.symetry == 5) || (Structure.symetry == 6))
-		{
-		for (pa=1;pa<=NOMBRE_ELEMENTS/2;pa++)
-			{
-	    		do  c=fgetc(fic); while (c !=':'); 
-	    		fscanf(fic,"%d\n",&Element[pa].flag_dessin);
-	    		Element[pa+1*NOMBRE_ELEMENTS/4].flag_dessin = Element[pa].flag_dessin;
-	    		Element[pa+2*NOMBRE_ELEMENTS/4].flag_dessin = Element[pa].flag_dessin;
-	    		Element[pa+3*NOMBRE_ELEMENTS/4].flag_dessin = Element[pa].flag_dessin;
-			}
-		}
-	if (Structure.symetry == 7)
-		{
-		for (pa=1;pa<=NOMBRE_ELEMENTS/2;pa++)
-			{
-	    		do  c=fgetc(fic); while (c !=':'); 
-	    		fscanf(fic,"%d\n",&Element[pa].flag_dessin);
-	    		Element[pa+1*NOMBRE_ELEMENTS/8].flag_dessin = Element[pa].flag_dessin;
-	    		Element[pa+2*NOMBRE_ELEMENTS/8].flag_dessin = Element[pa].flag_dessin;
-	    		Element[pa+3*NOMBRE_ELEMENTS/8].flag_dessin = Element[pa].flag_dessin;
-	    		Element[pa+4*NOMBRE_ELEMENTS/8].flag_dessin = Element[pa].flag_dessin;
-	    		Element[pa+5*NOMBRE_ELEMENTS/8].flag_dessin = Element[pa].flag_dessin;
-	    		Element[pa+6*NOMBRE_ELEMENTS/8].flag_dessin = Element[pa].flag_dessin;
-	    		Element[pa+7*NOMBRE_ELEMENTS/8].flag_dessin = Element[pa].flag_dessin;
-			}
-		}
-	if (Structure.symetry == 0)
-		{
-	    	for (pa=1;pa<=NOMBRE_NOEUDS;pa++)
-	    		{
-	    		do  c=fgetc(fic); while (c !=':'); 
-	    		fscanf(fic,"%d\n",&Noeud[pa].flag_dessin);
-			}
-		}
-	if (Structure.symetry == 2)
-		{
-	    	for (pa=1;pa<=NOMBRE_NOEUDS/2;pa++)
-	    		{
-	    		do  c=fgetc(fic); while (c !=':'); 
-	    		fscanf(fic,"%d\n",&Noeud[pa].flag_dessin);
-			}
-		}
 	fclose(fic);
+	/*printf("fin lecture_des Structure.symetry %d\n",Structure.symetry);
+	printf("fin lecture_des NbTypesurf %d\n",NbTypesurf);
+	printf("fin lecture_des NbTypesurfHexa %d\n",NbTypesurfHexa);
+	printf("fin lecture_des NbTypeelem %d\n",NbTypeelem);
+	printf("fin lecture_des NOMBRE_COULISSES %d\n",NOMBRE_COULISSES);
+	printf("fin lecture_des NOMBRE_WINCHS %d\n",NOMBRE_WINCHS);*/
 	}
 
 int lecture_chaine(FILE *fic, char *chain)

@@ -87,12 +87,12 @@ int lectureDo3(char *nomfichier)
 	/*fscanf(f1,"%lf %lf %d",&Element[i].pro[1],&Element[i].pro[2],&Element[i].type);*/
     	fgets(t1,256,f1); 
     	
-  	printf("%4d ",tmp);
+  	/*printf("%4d ",tmp);
   	printf("%4d ",Element[i].extremite[1]);
   	printf("%4d ",Element[i].extremite[2]);
   	printf("%6.2lf ",Element[i].pro[1]);
   	printf("%6.2lf ",Element[i].pro[2]);
-  	printf("%4d\n",Element[i].type);
+  	printf("%4d\n",Element[i].type);*/
  	}
 
   	/* coulisses ***********************************************************/

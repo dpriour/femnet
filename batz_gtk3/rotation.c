@@ -141,10 +141,11 @@ void rotation()
 		if(Element[pa].type > 0)
 			{
 			//the bar belongs to a cable
-			if ((TypeElement[Element[pa].type].flag_dessin != 0) && (Element[pa].flag_dessin != 0))
+			//if ((TypeElement[Element[pa].type].flag_dessin != 0) && (Element[pa].flag_dessin != 0))
+			if (TypeElement[Element[pa].type].flag_dessin != 0)
 				{	
 				condition = 1;	//draw
-				flag = Element[pa].flag_dessin;
+				flag = TypeElement[Element[pa].type].flag_dessin;
 				}
 			}
 		else
