@@ -1984,6 +1984,8 @@ void dessiner_numero_local()
 	if (mode == 1)
 		{
 		for (pa=1;pa<=Structure.NbTypesurf;pa++)
+			{
+		if (panneau[pa].flag_dessin != 0)
 			{ 
 			if (panneau[pa].flag_maillage == 1)
 				{
@@ -1996,7 +1998,8 @@ void dessiner_numero_local()
 					Text(x1,y1,str);
 					}
 				}
-			}
+			
+			}}
 		}
 	for (pa=1;pa<=Structure.NbTypesurf_hexa;pa++)
 		{ 
@@ -2153,18 +2156,21 @@ void dessiner_raideur_traction()
 		{
 		for (pa=1;pa<=Structure.NbTypesurf;pa++)
 			{ 
-			x1 = 0.0;
-			y1 = 0.0;
-			sprintf(str,"%.3g",panneau[pa].raideur_traction);
-			for (no=1;no<=panneau[pa].nb_noeud_contour;no++)
-				{ 
-				deb = panneau[pa].noeud_contour[no];
-				x1 += (float) (noeud[deb].x - binx) / (baxx - binx);
-				y1 += (float) (noeud[deb].y - biny) / (baxy - biny);
+			if (panneau[pa].flag_dessin != 0)
+				{
+				x1 = 0.0;
+				y1 = 0.0;
+				sprintf(str,"%.3g",panneau[pa].raideur_traction);
+				for (no=1;no<=panneau[pa].nb_noeud_contour;no++)
+					{ 
+					deb = panneau[pa].noeud_contour[no];
+					x1 += (float) (noeud[deb].x - binx) / (baxx - binx);
+					y1 += (float) (noeud[deb].y - biny) / (baxy - biny);
+					}
+				x1 = (float) (x1 / panneau[pa].nb_noeud_contour);
+				y1 = (float) (y1 / panneau[pa].nb_noeud_contour);
+				Text(x1,y1,str);
 				}
-			x1 = (float) (x1 / panneau[pa].nb_noeud_contour);
-			y1 = (float) (y1 / panneau[pa].nb_noeud_contour);
-			Text(x1,y1,str);
 			}
 		}
 	for (pa=1;pa<=Structure.NbTypesurf_hexa;pa++)
@@ -2193,7 +2199,8 @@ void dessiner_raideur_traction()
 	if (mode == 1)
 		{
 		for (pa=1;pa<=Structure.NbTypeelem;pa++)
-			{ 
+			{
+			if (element[pa].flag_dessin == 0) continue; 
 			x1 = 0.0;
 			y1 = 0.0;
 			sprintf(str,"%.3g",element[pa].raideur_traction);
@@ -2249,6 +2256,8 @@ void dessiner_raideur_compression()
 	if (mode == 1)
 		{
 		for (pa=1;pa<=Structure.NbTypesurf;pa++)
+			{
+		if (panneau[pa].flag_dessin != 0)
 			{ 
 			x1 = 0.0;
 			y1 = 0.0;
@@ -2262,7 +2271,8 @@ void dessiner_raideur_compression()
 			x1 = (float) (x1 / panneau[pa].nb_noeud_contour);
 			y1 = (float) (y1 / panneau[pa].nb_noeud_contour);
 			Text(x1,y1,str);
-			}
+			
+			}}
 		}
 	for (pa=1;pa<=Structure.NbTypesurf_hexa;pa++)
 		{ 
@@ -2290,7 +2300,8 @@ void dessiner_raideur_compression()
 	if (mode == 1)
 		{
 		for (pa=1;pa<=Structure.NbTypeelem;pa++)
-			{ 
+			{
+			if (element[pa].flag_dessin == 0) continue; 
 			x1 = 0.0;
 			y1 = 0.0;
 			sprintf(str,"%.3g",element[pa].raideur_compression);
@@ -2343,7 +2354,9 @@ void dessiner_raideur_ouverture()
 	Text(x1,y1,"mesh opening stiffness (N.m/rad)");
 
 	for (pa=1;pa<=Structure.NbTypesurf;pa++)
-		{ 
+		{
+		if (panneau[pa].flag_dessin != 0)
+			{ 
 		x1 = 0.0;
 		y1 = 0.0;
 		sprintf(str,"%.3g",panneau[pa].raideur_ouverture);
@@ -2356,7 +2369,8 @@ void dessiner_raideur_ouverture()
 		x1 = (float) (x1 / panneau[pa].nb_noeud_contour);
 		y1 = (float) (y1 / panneau[pa].nb_noeud_contour);
 		Text(x1,y1,str);
-		}
+		
+			}}
 	}
 
 void dessiner_longueur_repos()
@@ -2513,6 +2527,8 @@ void dessiner_masse_volumique()
 	if (mode == 1)
 		{
 		for (pa=1;pa<=Structure.NbTypesurf;pa++)
+			{
+		if (panneau[pa].flag_dessin != 0)
 			{ 
 			x1 = 0.0;
 			y1 = 0.0;
@@ -2526,7 +2542,8 @@ void dessiner_masse_volumique()
 			x1 = (float) (x1 / panneau[pa].nb_noeud_contour);
 			y1 = (float) (y1 / panneau[pa].nb_noeud_contour);
 			Text(x1,y1,str);
-			}
+			
+			}}
 		}
 	for (pa=1;pa<=Structure.NbTypesurf_hexa;pa++)
 		{ 
@@ -2550,7 +2567,8 @@ void dessiner_masse_volumique()
 	if (mode == 1)
 		{
 		for (pa=1;pa<=Structure.NbTypeelem;pa++)
-			{ 
+			{
+			if (element[pa].flag_dessin == 0) continue; 
 			x1 = 0.0;
 			y1 = 0.0;
 			sprintf(str,"%.3g",element[pa].rhoelement);
@@ -2605,6 +2623,8 @@ void dessiner_diametre()
 	if (mode == 1)
 		{
 		for (pa=1;pa<=Structure.NbTypesurf;pa++)
+			{
+		if (panneau[pa].flag_dessin != 0)
 			{ 
 			x1 = 0.0;
 			y1 = 0.0;
@@ -2618,7 +2638,8 @@ void dessiner_diametre()
 			x1 = (float) (x1 / panneau[pa].nb_noeud_contour);
 			y1 = (float) (y1 / panneau[pa].nb_noeud_contour);
 			Text(x1,y1,str);
-			}
+			
+			}}
 		}
 	for (pa=1;pa<=Structure.NbTypesurf_hexa;pa++)
 		{ 
@@ -2646,7 +2667,8 @@ void dessiner_diametre()
 	if (mode == 1)
 		{
 		for (pa=1;pa<=Structure.NbTypeelem;pa++)
-			{ 
+			{
+			if (element[pa].flag_dessin == 0) continue; 
 			x1 = 0.0;
 			y1 = 0.0;
 			sprintf(str,"%.3g",element[pa].diametrehydro);
@@ -2698,7 +2720,9 @@ void dessiner_largeur_noeud()
 	Text(x1,y1,"knots size (m)");
 
 	for (pa=1;pa<=Structure.NbTypesurf;pa++)
-		{ 
+		{
+		if (panneau[pa].flag_dessin != 0)
+			{ 
 		x1 = 0.0;
 		y1 = 0.0;
 		sprintf(str,"%.3g",panneau[pa].largeurnoeud);
@@ -2711,7 +2735,8 @@ void dessiner_largeur_noeud()
 		x1 = (float) (x1 / panneau[pa].nb_noeud_contour);
 		y1 = (float) (y1 / panneau[pa].nb_noeud_contour);
 		Text(x1,y1,str);
-		}
+		
+			}}
 	}
 
 void dessiner_coefficient_cd()
@@ -2734,6 +2759,8 @@ void dessiner_coefficient_cd()
 	if (mode == 1)
 		{
 		for (pa=1;pa<=Structure.NbTypesurf;pa++)
+			{
+		if (panneau[pa].flag_dessin != 0)
 			{ 
 			x1 = 0.0;
 			y1 = 0.0;
@@ -2747,7 +2774,8 @@ void dessiner_coefficient_cd()
 			x1 = (float) (x1 / panneau[pa].nb_noeud_contour);
 			y1 = (float) (y1 / panneau[pa].nb_noeud_contour);
 			Text(x1,y1,str);
-			}
+			
+			}}
 		}
 	for (pa=1;pa<=Structure.NbTypesurf_hexa;pa++)
 		{ 
@@ -2771,7 +2799,8 @@ void dessiner_coefficient_cd()
 	if (mode == 1)
 		{
 		for (pa=1;pa<=Structure.NbTypeelem;pa++)
-			{ 
+			{
+			if (element[pa].flag_dessin == 0) continue; 
 			x1 = 0.0;
 			y1 = 0.0;
 			sprintf(str,"%.3g",element[pa].cdnormal);
@@ -2826,6 +2855,8 @@ void dessiner_coefficient_f()
 	if (mode == 1)
 		{
 		for (pa=1;pa<=Structure.NbTypesurf;pa++)
+			{
+		if (panneau[pa].flag_dessin != 0)
 			{ 
 			x1 = 0.0;
 			y1 = 0.0;
@@ -2839,7 +2870,8 @@ void dessiner_coefficient_f()
 			x1 = (float) (x1 / panneau[pa].nb_noeud_contour);
 			y1 = (float) (y1 / panneau[pa].nb_noeud_contour);
 			Text(x1,y1,str);
-			}
+			
+			}}
 		}
 	for (pa=1;pa<=Structure.NbTypesurf_hexa;pa++)
 		{ 
@@ -2863,7 +2895,8 @@ void dessiner_coefficient_f()
 	if (mode == 1)
 		{
 		for (pa=1;pa<=Structure.NbTypeelem;pa++)
-			{ 
+			{
+			if (element[pa].flag_dessin == 0) continue; 
 			x1 = 0.0;
 			y1 = 0.0;
 			sprintf(str,"%.3g",element[pa].ftangent);
@@ -2915,7 +2948,9 @@ void dessiner_panel_drag()
 	Text(x1,y1,"panel drag N");
 
 	for (pa=1;pa<=Structure.NbTypesurf;pa++)
-		{ 
+		{
+		if (panneau[pa].flag_dessin != 0)
+			{ 
 		x1 = 0.0;
 		y1 = 0.0;
 		sprintf(str,"%.3g",panneau[pa].drag);
@@ -2929,7 +2964,8 @@ void dessiner_panel_drag()
 		x1 = (float) (x1 / panneau[pa].nb_noeud_contour);
 		y1 = (float) (y1 / panneau[pa].nb_noeud_contour);
 		Text(x1,y1,str);
-		}
+		
+			}}
 	for (pa=1;pa<=Structure.NbTypesurf_hexa;pa++)
 		{ 
 		x1 = 0.0;
@@ -2969,6 +3005,8 @@ void dessiner_longueur_maillage()
 	if (mode == 1)
 		{
 		for (pa=1;pa<=Structure.NbTypesurf;pa++)
+			{
+		if (panneau[pa].flag_dessin != 0)
 			{ 
 			x1 = 0.0;
 			y1 = 0.0;
@@ -2982,7 +3020,8 @@ void dessiner_longueur_maillage()
 			x1 = (float) (x1 / panneau[pa].nb_noeud_contour);
 			y1 = (float) (y1 / panneau[pa].nb_noeud_contour);
 			Text(x1,y1,str);
-			}
+			
+			}}
 		}
 	for (pa=1;pa<=Structure.NbTypesurf_hexa;pa++)
 		{ 
@@ -3006,7 +3045,8 @@ void dessiner_longueur_maillage()
 	if (mode == 1)
 		{
 		for (pa=1;pa<=Structure.NbTypeelem;pa++)
-			{ 
+			{
+			if (element[pa].flag_dessin == 0) continue; 
 			x1 = 0.0;
 			y1 = 0.0;
 			pas_mail = (float) (element[pa].lgrepos / element[pa].nb_barre);
@@ -3060,7 +3100,9 @@ void dessiner_type_maillage()
 	Text(x1,y1,"meshing type of panels");
 
 	for (pa=1;pa<=Structure.NbTypesurf;pa++)
-		{ 
+		{
+		if (panneau[pa].flag_dessin != 0)
+			{ 
 		x1 = 0.0;
 		y1 = 0.0;
 		sprintf(str,"%d",panneau[pa].type_maillage);
@@ -3073,7 +3115,8 @@ void dessiner_type_maillage()
 		x1 = (float) (x1 / panneau[pa].nb_noeud_contour);
 		y1 = (float) (y1 / panneau[pa].nb_noeud_contour);
 		Text(x1,y1,str);
-		}
+		
+			}}
 	for (pa=1;pa<=Structure.NbTypesurf_hexa;pa++)
 		{ 
 		x1 = 0.0;
@@ -3111,6 +3154,8 @@ void dessiner_section_element()
 	if (mode == 1)
 		{
 		for (pa=1;pa<=Structure.NbTypesurf;pa++)
+			{
+		if (panneau[pa].flag_dessin != 0)
 			{ 
 			x1 = 0.0;
 			y1 = 0.0;
@@ -3125,7 +3170,8 @@ void dessiner_section_element()
 			x1 = (float) (x1 / panneau[pa].nb_noeud_contour);
 			y1 = (float) (y1 / panneau[pa].nb_noeud_contour);
 			Text(x1,y1,str);
-			}
+			
+			}}
 		}
 	for (pa=1;pa<=Structure.NbTypesurf_hexa;pa++)
 		{ 
@@ -3137,7 +3183,8 @@ void dessiner_section_element()
 	if (mode == 1)
 		{
 		for (pa=1;pa<=Structure.NbTypeelem;pa++)
-			{ 
+			{
+			if (element[pa].flag_dessin == 0) continue; 
 			x1 = 0.0;
 			y1 = 0.0;
 			section = PI * element[pa].diametrehydro * element[pa].diametrehydro / 4.0 ;
@@ -3194,6 +3241,8 @@ void dessiner_meshes_nb()
 	if (mode == 1)
 		{
 		for (pa=1;pa<=Structure.NbTypesurf;pa++)
+			{
+		if (panneau[pa].flag_dessin != 0)
 			{ 
 			x1 = 0.0;
 			y1 = 0.0;
@@ -3207,7 +3256,8 @@ void dessiner_meshes_nb()
 			x1 = (float) (x1 / panneau[pa].nb_noeud_contour);
 			y1 = (float) (y1 / panneau[pa].nb_noeud_contour);
 			Text(x1,y1,str);
-			}
+			
+			}}
 		}
 	for (pa=1;pa<=Structure.NbTypesurf_hexa;pa++)
 		{ 
@@ -3235,6 +3285,8 @@ void dessiner_volume_element()
 	if (mode == 1)
 		{
 		for (pa=1;pa<=Structure.NbTypesurf;pa++)
+			{
+		if (panneau[pa].flag_dessin != 0)
 			{ 
 			x1 = 0.0;
 			y1 = 0.0;
@@ -3249,7 +3301,8 @@ void dessiner_volume_element()
 			x1 = (float) (x1 / panneau[pa].nb_noeud_contour);
 			y1 = (float) (y1 / panneau[pa].nb_noeud_contour);
 			Text(x1,y1,str);
-			}
+			
+			}}
 		}
 	for (pa=1;pa<=Structure.NbTypesurf_hexa;pa++)
 		{ 
@@ -3277,7 +3330,8 @@ void dessiner_volume_element()
 	if (mode == 1)
 		{
 		for (pa=1;pa<=Structure.NbTypeelem;pa++)
-			{ 
+			{
+			if (element[pa].flag_dessin == 0) continue; 
 			x1 = 0.0;
 			y1 = 0.0;
 			volume = PI * element[pa].diametrehydro * element[pa].diametrehydro / 4.0  * element[pa].lgrepos ;
@@ -3329,6 +3383,8 @@ void dessiner_masse_element()
 	if (mode == 1)
 		{
 		for (pa=1;pa<=Structure.NbTypesurf;pa++)
+			{
+		if (panneau[pa].flag_dessin != 0)
 			{ 
 			x1 = 0.0;
 			y1 = 0.0;
@@ -3344,7 +3400,8 @@ void dessiner_masse_element()
 			x1 = (float) (x1 / panneau[pa].nb_noeud_contour);
 			y1 = (float) (y1 / panneau[pa].nb_noeud_contour);
 			Text(x1,y1,str);
-			}
+			
+			}}
 		}
 	mass_hexa = 0.0;
 	for (pa=1;pa<=Structure.NbTypesurf_hexa;pa++)
@@ -3374,7 +3431,8 @@ void dessiner_masse_element()
 	if (mode == 1)
 		{
 		for (pa=1;pa<=Structure.NbTypeelem;pa++)
-			{ 
+			{
+			if (element[pa].flag_dessin == 0) continue; 
 			x1 = 0.0;
 			y1 = 0.0;
 			masse = PI * element[pa].diametrehydro * element[pa].diametrehydro / 4.0 * element[pa].rhoelement  * element[pa].lgrepos;
@@ -3424,10 +3482,10 @@ void dessiner_masse_element()
 	y1 = (float) (0.0 + 1.0 * 0.02); 	/*decalage de 1 puisque c est un element*/
 	//Text(x1,y1,"twine mass (kg) surf %lf hexa %lf elem %lf node %lf total %lf",mass_surf,mass_hexa,mass_elem,mass_node,mass_total);
 
-	sprintf(str,"%.3g",mass_surf);	Text(x1+0.0,y1+5*0.02,"mass netting: ");	Text(x1+0.1,y1+5*0.02,str);
-	sprintf(str,"%.3g",mass_elem);	Text(x1+0.2,y1+5*0.02,"mass cable: ");	Text(x1+0.3,y1+5*0.02,str);
-	sprintf(str,"%.3g",mass_node);	Text(x1+0.4,y1+5*0.02,"mass node: ");	Text(x1+0.5,y1+5*0.02,str);
-	sprintf(str,"%.3g",mass_total);	Text(x1+0.6,y1+5*0.02,"mass total: ");	Text(x1+0.7,y1+5*0.02,str);
+	sprintf(str,"%.3g",mass_surf);	Text(x1+0.0,y1+5*0.02,"mass visible netting (kg): ");	Text(x1+0.1,y1+5*0.02,str);
+	sprintf(str,"%.3g",mass_elem);	Text(x1+0.2,y1+5*0.02,"mass visible cable (kg): ");	Text(x1+0.3,y1+5*0.02,str);
+	sprintf(str,"%.3g",mass_node);	Text(x1+0.4,y1+5*0.02,"mass visible node (kg): ");	Text(x1+0.5,y1+5*0.02,str);
+	sprintf(str,"%.3g",mass_total);	Text(x1+0.6,y1+5*0.02,"mass visible total (kg): ");	Text(x1+0.7,y1+5*0.02,str);
 
 	}
 
@@ -3451,6 +3509,8 @@ void dessiner_masse_lineique()
 	if (mode == 1)
 		{
 		for (pa=1;pa<=Structure.NbTypesurf;pa++)
+			{
+		if (panneau[pa].flag_dessin != 0)
 			{ 
 			x1 = 0.0;
 			y1 = 0.0;
@@ -3465,7 +3525,8 @@ void dessiner_masse_lineique()
 			x1 = (float) (x1 / panneau[pa].nb_noeud_contour);
 			y1 = (float) (y1 / panneau[pa].nb_noeud_contour);
 			Text(x1,y1,str);
-			}
+			
+			}}
 		}
 	for (pa=1;pa<=Structure.NbTypesurf_hexa;pa++)
 		{ 
@@ -3477,7 +3538,8 @@ void dessiner_masse_lineique()
 	if (mode == 1)
 		{
 		for (pa=1;pa<=Structure.NbTypeelem;pa++)
-			{ 
+			{
+			if (element[pa].flag_dessin == 0) continue; 
 			x1 = 0.0;
 			y1 = 0.0;
 			masse = PI * element[pa].diametrehydro * element[pa].diametrehydro / 4.0 * element[pa].rhoelement ;
@@ -3534,6 +3596,8 @@ void dessiner_flottabilite()
 	if (mode == 1)
 		{
 		for (pa=1;pa<=Structure.NbTypesurf;pa++)
+			{
+		if (panneau[pa].flag_dessin != 0)
 			{ 
 			x1 = 0.0;
 			y1 = 0.0;
@@ -3548,7 +3612,8 @@ void dessiner_flottabilite()
 			x1 = (float) (x1 / panneau[pa].nb_noeud_contour);
 			y1 = (float) (y1 / panneau[pa].nb_noeud_contour);
 			Text(x1,y1,str);
-			}
+			
+			}}
 		}
 	for (pa=1;pa<=Structure.NbTypesurf_hexa;pa++)
 		{ 
@@ -3576,7 +3641,8 @@ void dessiner_flottabilite()
 	if (mode == 1)
 		{
 		for (pa=1;pa<=Structure.NbTypeelem;pa++)
-			{ 
+			{
+			if (element[pa].flag_dessin == 0) continue; 
 			x1 = 0.0;
 			y1 = 0.0;
 			flotab = PI * element[pa].diametrehydro * element[pa].diametrehydro * element[pa].lgrepos / 4.0 * (RHO) ;
@@ -3703,7 +3769,8 @@ void dessiner_EI_flexion_cable()
 	Color(RED);
 	
 	for (pa=1;pa<=Structure.NbTypeelem;pa++)
-		{ 
+		{
+			if (element[pa].flag_dessin == 0) continue; 
 		x1 = 0.0;
 		y1 = 0.0;
 		flotab = TypeElement[pa].EI_flexion;
@@ -3811,6 +3878,8 @@ void dessiner_surface_fils()
 	if (mode == 1)
 		{
 		for (pa=1;pa<=Structure.NbTypesurf;pa++)
+			{
+		if (panneau[pa].flag_dessin != 0)
 			{ 
 			x1 = 0.0;
 			y1 = 0.0;
@@ -3826,7 +3895,8 @@ void dessiner_surface_fils()
 			y1 = (float) (y1 / panneau[pa].nb_noeud_contour);
 			Text(x1,y1,str);
 			//printf("Twine surface of panel %4d = %.3g m^2\n",pa,panneau[pa].surf_fils);
-			}
+			
+			}}
 		}
 	for (pa=1;pa<=Structure.NbTypesurf_hexa;pa++)
 		{ 
@@ -3850,7 +3920,8 @@ void dessiner_surface_fils()
 	if (mode == 1)
 		{
 		for (pa=1;pa<=Structure.NbTypeelem;pa++)
-			{ 
+			{
+			if (element[pa].flag_dessin == 0) continue; 
 			x1 = 0.0;
 			y1 = 0.0;
 			flotab = element[pa].diametrehydro * element[pa].lgrepos;
@@ -4809,7 +4880,9 @@ void dessiner_numerotation_triangle_contour()
 	Color(BLACK);
 
 	for (pa=1;pa<=Structure.NbTypesurf;pa++)
-		{ 
+		{
+		if (panneau[pa].flag_dessin != 0)
+			{ 
 		for (no_triangle=1;no_triangle<=panneau[pa].nb_triangle_contour;no_triangle++)
 			{ 
 			x1 = 0.0;
@@ -4827,7 +4900,8 @@ void dessiner_numerotation_triangle_contour()
 			/* printf(" xo  : %8d , yo :  %8d \n",xo,yo);  */
 			Text(x1,y1,str);
 			}
-		}
+		
+			}}
 	for (pa=1;pa<=Structure.NbTypesurf_hexa;pa++)
 		{ 
 		for (no_tri_hexa=1;no_tri_hexa<=pan_hexa[pa].nb_tri_hexa_contour;no_tri_hexa++)
@@ -4864,7 +4938,9 @@ void dessiner_numerotation_triangle_interieur()
 	Color(BLUE);
 
 	for (pa=1;pa<=Structure.NbTypesurf;pa++)
-		{ 
+		{
+		if (panneau[pa].flag_dessin != 0)
+			{ 
 		for (no_triangle=1;no_triangle<=panneau[pa].nb_triangle_interieur;no_triangle++)
 			{ 
 			x1 = 0.0;
@@ -4881,7 +4957,8 @@ void dessiner_numerotation_triangle_interieur()
 			/* printf(" xo  : %8d , yo :  %8d \n",xo,yo);  */
 			Text(x1,y1,str);
 			}
-		}
+		
+			}}
 	for (pa=1;pa<=Structure.NbTypesurf_hexa;pa++)
 		{ 
 		for (no_tri_hexa=1;no_tri_hexa<=pan_hexa[pa].nb_tri_hexa_interieur;no_tri_hexa++)
@@ -4924,7 +5001,9 @@ void dessiner_tension()
 	Color(BLUE);
 
 	for (pa=1;pa<=Structure.NbTypesurf;pa++)
-		{ 
+		{
+		if (panneau[pa].flag_dessin != 0)
+			{ 
 		for (no_triangle=1;no_triangle<=panneau[pa].nb_triangle_interieur;no_triangle++)
 			{ 
 			x1 = 0.0;
@@ -4954,7 +5033,8 @@ void dessiner_tension()
 			y2 = (float) (y2 / 3.0 - 1.0 * 0.02);
 			Text(x2,y2,str);
 			}
-		}
+		
+			}}
 		
 	for (pa=1;pa<=Structure.NbTypesurf_hexa;pa++)
 		{ 
@@ -5064,7 +5144,9 @@ void dessiner_longueur_tendue()
 	Color(BLUE);
 
 	for (pa=1;pa<=Structure.NbTypesurf;pa++)
-		{ 
+		{
+		if (panneau[pa].flag_dessin != 0)
+			{ 
 	for (no_triangle=1;no_triangle<=panneau[pa].nb_triangle_interieur;no_triangle++)
 			{ 
 			x1 = 0.0;
@@ -5094,7 +5176,8 @@ void dessiner_longueur_tendue()
 			y2 = (float) (y2 / 3.0);
 			Text(x2,y2,str);
 			}
-		}
+		
+			}}
 		
 	for (pa=1;pa<=Structure.NbTypesurf_hexa;pa++)
 		{ 
@@ -5201,7 +5284,9 @@ void dessiner_numerotation_globale()
 	Color(BLUE);
 
 	for (pa=1;pa<=Structure.NbTypesurf;pa++)
-		{ 
+		{
+		if (panneau[pa].flag_dessin != 0)
+			{ 
 		for (no_triangle=1;no_triangle<=panneau[pa].nb_triangle_interieur;no_triangle++)
 			{ 
 			x1 = 0.0;
@@ -5218,7 +5303,8 @@ void dessiner_numerotation_globale()
 			/* printf(" xo  : %8d , yo :  %8d \n",xo,yo);  */
 			Text(x1,y1,str);
 			}
-		}
+		
+			}}
 			
 	}
 /****************************************************************************************************************/
@@ -5390,7 +5476,9 @@ void dessiner_defaut_discretisation()
 	Text(x3,y3,str);
 
 	for (pa=1;pa<=Structure.NbTypesurf;pa++)
-		{ 
+		{
+		if (panneau[pa].flag_dessin != 0)
+			{ 
 		for (no_triangle=1;no_triangle<=panneau[pa].nb_triangle_interieur;no_triangle++)
 			{
 			sommet1 = panneau[pa].triangle_interieur[no_triangle][1];
@@ -5432,7 +5520,8 @@ void dessiner_defaut_discretisation()
 			y1 = (float) (y1 / 3.0);
 			Text(x1,y1,str);
 			}
-		}
+		
+			}}
 	}
 	
 
