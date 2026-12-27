@@ -99,13 +99,18 @@ void DrawPixel(int x, int y)
 /* Dessiner du texte */
 void DrawText(char *text, int x, int y)
 {
+    DrawTextSized(text, x, y, 12.0);
+}
+
+void DrawTextSized(char *text, int x, int y, double size)
+{
     if (!current_cairo_ctx || !text) return;
 
     /* Configurer la police */
     cairo_select_font_face(current_cairo_ctx, "Sans",
                           CAIRO_FONT_SLANT_NORMAL,
                           CAIRO_FONT_WEIGHT_NORMAL);
-    cairo_set_font_size(current_cairo_ctx, 12.0);
+    cairo_set_font_size(current_cairo_ctx, size);
 
     /* Dessiner le texte */
     cairo_move_to(current_cairo_ctx, x, y);
