@@ -6916,6 +6916,7 @@ void creer_fichier()
 		}    	
     	
   	Flag_Fichier_cree_mdg = 1;
+	printf("the total nb of numerical nodes is %d \n",Structure.nb_global);
   	printf("The file %s is created\n",tonom);
 	if (Structure.graphic == 1)
 		{
