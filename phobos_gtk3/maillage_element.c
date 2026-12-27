@@ -636,7 +636,7 @@ void maillage_element_panneau(int el,int nopan,int nlo1,int nlo2)
 		/* ss vaut 0.0 si sens_cote vaut 1, 1.0 si sens_cote vaut -1 */
 		ss = (float) 0.5 * fabs(sens_cote - 1.);
 		element[el].noeud[zi]    = Structure.nb_total;
-		printf("elemenv[%d].noeud[%d] = %4d\n",el,zi,element[el].noeud[zi]);
+		//printf("elemenv[%d].noeud[%d] = %4d\n",el,zi,element[el].noeud[zi]);
 		noeud[Structure.nb_total].x = xdeb + (ss + sens_cote * panneau[nopan].prop_cote[premier_loc + sens_cote * (zi - 1)]) * (xfin-xdeb) ;
 		noeud[Structure.nb_total].y = ydeb + (ss + sens_cote * panneau[nopan].prop_cote[premier_loc + sens_cote * (zi - 1)]) * (yfin-ydeb) ;
 		noeud[Structure.nb_total].z = zdeb + (ss + sens_cote * panneau[nopan].prop_cote[premier_loc + sens_cote * (zi - 1)]) * (zfin-zdeb) ;

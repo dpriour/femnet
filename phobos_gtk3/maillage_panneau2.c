@@ -272,7 +272,7 @@ void maillage_contour_libre_filaire2(int pa, int co, int cp)
 		noeud[Structure.nb_total].type = panneau[pa].type_suivant_contour[co] ;
 		noeud[Structure.nb_total].U = 0.5 * ( noeud[Structure.nb_total].u - noeud[Structure.nb_total].v ) ;
 		noeud[Structure.nb_total].V = 0.5 * ( noeud[Structure.nb_total].u + noeud[Structure.nb_total].v ) ;
-		printf("nb node on cote %d = %d Structure.nb_total %d mesh coordinates: u %lf v %lf twines coordinates:U %lf V %lf\n",co,cpt-1,Structure.nb_total ,noeud[Structure.nb_total].u,noeud[Structure.nb_total].v,noeud[Structure.nb_total].U,noeud[Structure.nb_total].V);		
+		//printf("nb node on cote %d = %d Structure.nb_total %d mesh coordinates: u %lf v %lf twines coordinates:U %lf V %lf\n",co,cpt-1,Structure.nb_total ,noeud[Structure.nb_total].u,noeud[Structure.nb_total].v,noeud[Structure.nb_total].U,noeud[Structure.nb_total].V);		
 		}
 	}
 	
