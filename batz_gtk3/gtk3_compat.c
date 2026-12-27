@@ -30,6 +30,7 @@ static GtkWidget *current_parent;
 static GtkWidget *last_entry;
 static GtkWidget *last_list;
 static int default_fg=1,default_bg=0;
+static double drawing_font_size=10.0;
 static int next_widget_row;
 static GtkWidget *pack_widget(GtkWidget *w);
 
@@ -302,7 +303,8 @@ void DrawPolyline(XPoint*p,int n){if(!cr||!p||n<2)return;source();cairo_move_to(
 void DrawFilledPolygon(XPoint*p,int n){if(!cr||!p||n<3)return;source();cairo_move_to(cr,p[0].x,p[0].y);for(int i=1;i<n;i++)cairo_line_to(cr,p[i].x,p[i].y);cairo_close_path(cr);cairo_fill(cr);}
 void DrawFilledBox(int x,int y,int w,int h){if(!cr)return;source();cairo_rectangle(cr,x,y,w,h);cairo_fill(cr);}
 void DrawBox(int x,int y,int w,int h){if(!cr)return;source();cairo_rectangle(cr,x,y,w,h);cairo_stroke(cr);}
-void DrawText(char*t,int x,int y){if(!cr||!t)return;source();cairo_move_to(cr,x,y);cairo_show_text(cr,t);}
+void SetDrawTextSize(double size){if(size>=4.0&&size<=48.0)drawing_font_size=size;}
+void DrawText(char*t,int x,int y){if(!cr||!t)return;source();cairo_set_font_size(cr,drawing_font_size);cairo_move_to(cr,x,y);cairo_show_text(cr,t);}
 void DrawArc(int x,int y,int w,int h,int a,int b){if(!cr)return;source();cairo_save(cr);cairo_translate(cr,x+w/2.0,y+h/2.0);cairo_scale(cr,w/2.0,h/2.0);cairo_arc(cr,0,0,1,a*M_PI/180.0,(a+b)*M_PI/180.0);cairo_restore(cr);cairo_stroke(cr);}
 void DrawFilledArc(int x,int y,int w,int h,int a,int b){if(!cr)return;source();cairo_save(cr);cairo_translate(cr,x+w/2.0,y+h/2.0);cairo_scale(cr,w/2.0,h/2.0);cairo_arc(cr,0,0,1,a*M_PI/180.0,(a+b)*M_PI/180.0);cairo_restore(cr);cairo_fill(cr);}
 void ClearDrawArea(void){if(cr){cairo_save(cr);cairo_set_source_rgb(cr,1,1,1);cairo_paint(cr);cairo_restore(cr);}}
