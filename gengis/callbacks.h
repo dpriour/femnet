@@ -13,6 +13,7 @@ typedef void* Widget;
 /* Callbacks pour les boutons */
 void mode_panel(Widget w, void *data);
 void mode_create_point(Widget w, void *data);
+void mode_create_point_on_cable(Widget w, void *data);
 void mode_delete_panel(Widget w, void *data);
 void mode_delete_point(Widget w, void *data);
 void mode_delete_cable(Widget w, void *data);
@@ -35,12 +36,14 @@ void align_modify_x(Widget w, void *data);
 void align_modify_y(Widget w, void *data);
 void align_modify_z(Widget w, void *data);
 void align_modify_type(Widget w, void *data);
+void align_create_links(Widget w, void *data);
 
 /* Callbacks pour le zoom */
 void zoom_in(Widget w, void *data);
 void zoom_out(Widget w, void *data);
 void zoom_reset(Widget w, void *data);
 void zoom_pixel_m(Widget w, void *data);
+void zoom_at_center(MyProgram *me, float new_zoom);
 
 /* Callbacks pour l'affichage */
 void toggle_points(Widget w, void *data);
