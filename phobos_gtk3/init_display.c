@@ -45,6 +45,7 @@ void init_display(int argc, char **argv, MyProgram *me)
 	//w[90] = MakeMenuItem(w[3], "T90_axe", 		Checked_axe_T90, me);
 	w[91] = MakeMenuItem(w[3], "UV_Vectors", 		Checked_UV_Vectors, me);
 	w[75] = MakeMenuItem(w[3], "axes", 			Checked_dessiner_axes, me);
+	w[111] = MakeMenuItem(w[3], "Taille de la police...", edit_font_size, me);
 
 	w[16]  = MakeMenu("Display");
 	w[74]  = MakeMenuItem(w[16], "hexa_panel_number", 	Checked_numerotation_hexa, me);

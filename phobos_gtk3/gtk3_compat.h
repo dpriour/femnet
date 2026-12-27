@@ -78,5 +78,7 @@ char *GetDonFile(char *path);
 char *GetStaFile(char *path);
 char *GetSavePngFile(char *suggested_name);
 int SaveDrawAreaAsPng(const char *path);
+void SetApplicationFontSize(int size);
+void edit_font_size(Widget w, void *data);
 
 #endif
