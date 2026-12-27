@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <math.h>
 #include <gtk/gtk.h>
 #include <dirent.h>
 #include "main.h"
@@ -22,12 +23,12 @@ static MyProgram *global_me = NULL;
 static GtkWidget *global_drawing_area = NULL;
 
 typedef struct {
-    GtkWidget *items[13];
+    GtkWidget *items[14];
     int count;
     gboolean updating;
 } ExclusiveCheckGroup;
 
-static ExclusiveCheckGroup mode_check_group = {{NULL}, 13, FALSE};
+static ExclusiveCheckGroup mode_check_group = {{NULL}, 14, FALSE};
 
 /* =================================================================
  * FONCTIONS WRAPPER POUR LES CALLBACKS
@@ -111,6 +112,15 @@ char* GetString(char *prompt, char *default_value)
         "_Cancel", GTK_RESPONSE_CANCEL,
         "_OK", GTK_RESPONSE_ACCEPT,
         NULL);
+
+    /* Use a client-side title bar that remains available across window managers. */
+    gtk_window_set_decorated(GTK_WINDOW(dialog), TRUE);
+    gtk_window_set_resizable(GTK_WINDOW(dialog), FALSE);
+    gtk_window_set_position(GTK_WINDOW(dialog), GTK_WIN_POS_CENTER_ON_PARENT);
+    GtkWidget *titlebar = gtk_header_bar_new();
+    gtk_header_bar_set_title(GTK_HEADER_BAR(titlebar), "Input Required");
+    gtk_header_bar_set_show_close_button(GTK_HEADER_BAR(titlebar), FALSE);
+    gtk_window_set_titlebar(GTK_WINDOW(dialog), titlebar);
 
     /* Obtenir l'area de contenu */
     content_area = gtk_dialog_get_content_area(GTK_DIALOG(dialog));
@@ -230,12 +240,20 @@ static gboolean on_motion_notify(GtkWidget *widget, GdkEventMotion *event, gpoin
 static gboolean on_scroll_event(GtkWidget *widget, GdkEventScroll *event, gpointer data)
 {
     MyProgram *me = (MyProgram *)data;
+    gdouble delta_x = 0.0, delta_y = 0.0;
+    gboolean has_deltas = gdk_event_get_scroll_deltas((GdkEvent *)event,
+                                                       &delta_x, &delta_y);
 
     /* Simuler les boutons 4 et 5 de X11 utilisés par libsx */
     if (event->direction == GDK_SCROLL_UP) {
         button_down(widget, 4, (int)event->x, (int)event->y, me);
     } else if (event->direction == GDK_SCROLL_DOWN) {
         button_down(widget, 5, (int)event->x, (int)event->y, me);
+    } else if (event->direction == GDK_SCROLL_SMOOTH) {
+        if (has_deltas && delta_y != 0.0) {
+            zoom_at_center(me, me->zoom_factor * pow(1.1, -delta_y));
+            printf("Zoom: %.2fx\n", me->zoom_factor);
+        }
     }
 
     gtk_widget_queue_draw(widget);
@@ -284,6 +302,36 @@ static void menu_load_specific_file(GtkWidget *w, gpointer data)
     char *filename = (char *)data;
     load_specific_file(filename, global_me);
     gtk_widget_queue_draw(global_drawing_area);
+}
+
+static void menu_load_don_file(GtkWidget *w, gpointer data)
+{
+    GtkWidget *dialog;
+    GtkFileFilter *filter;
+
+    dialog = gtk_file_chooser_dialog_new(
+        "Load DON file",
+        g_main_window ? GTK_WINDOW(g_main_window) : NULL,
+        GTK_FILE_CHOOSER_ACTION_OPEN,
+        "_Cancel", GTK_RESPONSE_CANCEL,
+        "_Open", GTK_RESPONSE_ACCEPT,
+        NULL);
+    filter = gtk_file_filter_new();
+    gtk_file_filter_set_name(filter, "DON files (*.don)");
+    gtk_file_filter_add_pattern(filter, "*.don");
+    gtk_file_filter_add_pattern(filter, "*.DON");
+    gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(dialog), filter);
+    g_object_unref(filter);
+
+    if (gtk_dialog_run(GTK_DIALOG(dialog)) == GTK_RESPONSE_ACCEPT) {
+        char *filename = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(dialog));
+        if (filename) {
+            load_specific_file(filename, global_me);
+            g_free(filename);
+            gtk_widget_queue_draw(global_drawing_area);
+        }
+    }
+    gtk_widget_destroy(dialog);
 }
 
 static void on_exclusive_check_toggled(GtkCheckMenuItem *item, gpointer data)
@@ -452,6 +500,19 @@ static void menu_mode_cable(GtkWidget *w, gpointer data)
     gtk_widget_queue_draw(global_drawing_area);
 }
 
+static void menu_mode_create_point_on_cable(GtkWidget *w, gpointer data)
+{
+    MyProgram *me = (MyProgram *)data;
+    if (gtk_check_menu_item_get_active(GTK_CHECK_MENU_ITEM(w))) {
+        mode_create_point_on_cable(w, data);
+    } else if (me->current_mode == MODE_CREATE_POINT_ON_CABLE) {
+        me->current_mode = 0;
+        me->temp_point = -1;
+        printf("Cable point creation mode disabled\n");
+    }
+    gtk_widget_queue_draw(global_drawing_area);
+}
+
 static void menu_mode_link(GtkWidget *w, gpointer data)
 {
     MyProgram *me = (MyProgram *)data;
@@ -550,6 +611,12 @@ static void menu_align_modify_type(GtkWidget *w, gpointer data)
     gtk_widget_queue_draw(global_drawing_area);
 }
 
+static void menu_align_create_links(GtkWidget *w, gpointer data)
+{
+    align_create_links(w, data);
+    gtk_widget_queue_draw(global_drawing_area);
+}
+
 /* Display menu callbacks */
 static void menu_toggle_points(GtkWidget *w, gpointer data)
 {
@@ -620,6 +687,30 @@ static void menu_toggle_link_numbers(GtkWidget *w, gpointer data)
 {
     toggle_link_numbers(w, data);
     gtk_widget_queue_draw(global_drawing_area);
+}
+
+static void menu_set_number_font_size(GtkWidget *w, gpointer data)
+{
+    MyProgram *me = (MyProgram *)data;
+    GtkWidget *dialog = gtk_dialog_new_with_buttons("Taille de la police des numéros",
+        g_main_window ? GTK_WINDOW(g_main_window) : NULL,
+        GTK_DIALOG_MODAL | GTK_DIALOG_DESTROY_WITH_PARENT,
+        "Annuler", GTK_RESPONSE_CANCEL, "Appliquer", GTK_RESPONSE_ACCEPT, NULL);
+    GtkWidget *content = gtk_dialog_get_content_area(GTK_DIALOG(dialog));
+    GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+    GtkWidget *label = gtk_label_new("Taille (px) :");
+    GtkWidget *spin = gtk_spin_button_new_with_range(6, 48, 1);
+    gtk_spin_button_set_value(GTK_SPIN_BUTTON(spin), me->number_font_size);
+    gtk_box_pack_start(GTK_BOX(row), label, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(row), spin, FALSE, FALSE, 0);
+    gtk_container_set_border_width(GTK_CONTAINER(row), 12);
+    gtk_container_add(GTK_CONTAINER(content), row);
+    gtk_widget_show_all(dialog);
+    if (gtk_dialog_run(GTK_DIALOG(dialog)) == GTK_RESPONSE_ACCEPT) {
+        me->number_font_size = gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(spin));
+        if (global_drawing_area) gtk_widget_queue_draw(global_drawing_area);
+    }
+    gtk_widget_destroy(dialog);
 }
 
 /* Types menu callbacks */
@@ -701,6 +792,11 @@ static GtkWidget* create_menubar(MyProgram *me)
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
     submenu = gtk_menu_new();
     gtk_menu_item_set_submenu(GTK_MENU_ITEM(item), submenu);
+    item = gtk_menu_item_new_with_label("Browse for .don file...");
+    g_signal_connect(item, "activate", G_CALLBACK(menu_load_don_file), me);
+    gtk_menu_shell_append(GTK_MENU_SHELL(submenu), item);
+    item = gtk_separator_menu_item_new();
+    gtk_menu_shell_append(GTK_MENU_SHELL(submenu), item);
     create_load_file_submenu(submenu, me);
 
     /* Quit */
@@ -721,7 +817,7 @@ static GtkWidget* create_menubar(MyProgram *me)
     g_signal_connect(item, "activate", G_CALLBACK(menu_mode_panel), me);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
 
-    item = gtk_check_menu_item_new_with_label("Create Point");
+    item = gtk_check_menu_item_new_with_label("Create Point on Panel");
     mode_check_group.items[1] = item;
     g_signal_connect(item, "toggled", G_CALLBACK(on_exclusive_check_toggled), &mode_check_group);
     g_signal_connect(item, "activate", G_CALLBACK(menu_mode_create_point), me);
@@ -733,14 +829,20 @@ static GtkWidget* create_menubar(MyProgram *me)
     g_signal_connect(item, "activate", G_CALLBACK(menu_mode_cable), me);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
 
-    item = gtk_check_menu_item_new_with_label("Create Links");
+    item = gtk_check_menu_item_new_with_label("Create Point on Cable");
     mode_check_group.items[3] = item;
+    g_signal_connect(item, "toggled", G_CALLBACK(on_exclusive_check_toggled), &mode_check_group);
+    g_signal_connect(item, "activate", G_CALLBACK(menu_mode_create_point_on_cable), me);
+    gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
+
+    item = gtk_check_menu_item_new_with_label("Create Links");
+    mode_check_group.items[4] = item;
     g_signal_connect(item, "toggled", G_CALLBACK(on_exclusive_check_toggled), &mode_check_group);
     g_signal_connect(item, "activate", G_CALLBACK(menu_mode_link), me);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
 
     item = gtk_check_menu_item_new_with_label("Modify UV");
-    mode_check_group.items[4] = item;
+    mode_check_group.items[5] = item;
     g_signal_connect(item, "toggled", G_CALLBACK(on_exclusive_check_toggled), &mode_check_group);
     g_signal_connect(item, "activate", G_CALLBACK(menu_mode_modify_uv), me);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
@@ -764,25 +866,25 @@ static GtkWidget* create_menubar(MyProgram *me)
     gtk_menu_item_set_submenu(GTK_MENU_ITEM(item), menu);
 
     item = gtk_check_menu_item_new_with_label("Delete Panel");
-    mode_check_group.items[5] = item;
+    mode_check_group.items[6] = item;
     g_signal_connect(item, "toggled", G_CALLBACK(on_exclusive_check_toggled), &mode_check_group);
     g_signal_connect(item, "activate", G_CALLBACK(menu_mode_delete_panel), me);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
 
     item = gtk_check_menu_item_new_with_label("Delete Point");
-    mode_check_group.items[6] = item;
+    mode_check_group.items[7] = item;
     g_signal_connect(item, "toggled", G_CALLBACK(on_exclusive_check_toggled), &mode_check_group);
     g_signal_connect(item, "activate", G_CALLBACK(menu_mode_delete_point), me);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
 
     item = gtk_check_menu_item_new_with_label("Delete Cable");
-    mode_check_group.items[7] = item;
+    mode_check_group.items[8] = item;
     g_signal_connect(item, "toggled", G_CALLBACK(on_exclusive_check_toggled), &mode_check_group);
     g_signal_connect(item, "activate", G_CALLBACK(menu_mode_delete_cable), me);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
 
     item = gtk_check_menu_item_new_with_label("Delete Link");
-    mode_check_group.items[8] = item;
+    mode_check_group.items[9] = item;
     g_signal_connect(item, "toggled", G_CALLBACK(on_exclusive_check_toggled), &mode_check_group);
     g_signal_connect(item, "activate", G_CALLBACK(menu_mode_delete_link), me);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
@@ -794,19 +896,19 @@ static GtkWidget* create_menubar(MyProgram *me)
     gtk_menu_item_set_submenu(GTK_MENU_ITEM(item), menu);
 
     item = gtk_check_menu_item_new_with_label("Move Panel");
-    mode_check_group.items[9] = item;
+    mode_check_group.items[10] = item;
     g_signal_connect(item, "toggled", G_CALLBACK(on_exclusive_check_toggled), &mode_check_group);
     g_signal_connect(item, "activate", G_CALLBACK(menu_mode_move_panel), me);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
 
     item = gtk_check_menu_item_new_with_label("Move Cable");
-    mode_check_group.items[10] = item;
+    mode_check_group.items[11] = item;
     g_signal_connect(item, "toggled", G_CALLBACK(on_exclusive_check_toggled), &mode_check_group);
     g_signal_connect(item, "activate", G_CALLBACK(menu_mode_move_cable), me);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
 
     item = gtk_check_menu_item_new_with_label("Move Point");
-    mode_check_group.items[11] = item;
+    mode_check_group.items[12] = item;
     g_signal_connect(item, "toggled", G_CALLBACK(on_exclusive_check_toggled), &mode_check_group);
     g_signal_connect(item, "activate", G_CALLBACK(menu_mode_move_point), me);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
@@ -834,7 +936,7 @@ static GtkWidget* create_menubar(MyProgram *me)
     gtk_menu_item_set_submenu(GTK_MENU_ITEM(item), menu);
 
     item = gtk_check_menu_item_new_with_label("Alignment Mode");
-    mode_check_group.items[12] = item;
+    mode_check_group.items[13] = item;
     g_signal_connect(item, "toggled", G_CALLBACK(on_exclusive_check_toggled), &mode_check_group);
     g_signal_connect(item, "activate", G_CALLBACK(menu_mode_align), me);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
@@ -857,6 +959,10 @@ static GtkWidget* create_menubar(MyProgram *me)
 
     item = gtk_menu_item_new_with_label("Modify Type");
     g_signal_connect(item, "activate", G_CALLBACK(menu_align_modify_type), me);
+    gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
+
+    item = gtk_menu_item_new_with_label("Create Links");
+    g_signal_connect(item, "activate", G_CALLBACK(menu_align_create_links), me);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
 
     /* ===== Menu Display ===== */
@@ -926,6 +1032,10 @@ static GtkWidget* create_menubar(MyProgram *me)
     g_signal_connect(item, "activate", G_CALLBACK(menu_toggle_link_numbers), me);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
 
+    item = gtk_menu_item_new_with_label("Font size...");
+    g_signal_connect(item, "activate", G_CALLBACK(menu_set_number_font_size), me);
+    gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
+
     /* ===== Menu Types ===== */
     item = gtk_menu_item_new_with_label("Types");
     gtk_menu_shell_append(GTK_MENU_SHELL(menubar), item);
@@ -981,6 +1091,13 @@ static void setup_events(GtkWidget *drawing_area, MyProgram *me)
                     G_CALLBACK(on_motion_notify), me);
     g_signal_connect(drawing_area, "scroll-event",
                     G_CALLBACK(on_scroll_event), me);
+
+    /* Some touchpad backends deliver scroll events to the toplevel window. */
+    if (g_main_window) {
+        gtk_widget_add_events(g_main_window, GDK_SCROLL_MASK);
+        g_signal_connect(g_main_window, "scroll-event",
+                        G_CALLBACK(on_scroll_event), me);
+    }
 
     /* Permettre au drawing area de recevoir le focus clavier */
     gtk_widget_set_can_focus(drawing_area, TRUE);
@@ -1046,6 +1163,7 @@ int main(int argc, char **argv)
     mydata.show_panel_numbers = FALSE;
     mydata.show_cable_numbers = FALSE;
     mydata.show_link_numbers = FALSE;
+    mydata.number_font_size = 12;
 
     mydata.show_point_types = FALSE;
     mydata.show_panel_types = FALSE;
