@@ -5,7 +5,6 @@ void Checked_dessiner_contour_element(Widget widget, void *data)
 	{
 	int mode;
 	mode = GetMenuItemChecked(w[9]);
-printf("mooooooode %d\n",mode);
 	if (mode == 0) SetMenuItemChecked(w[9],1);
 	if (mode == 1) SetMenuItemChecked(w[9],0);
 	dessiner();
