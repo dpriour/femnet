@@ -1,11 +1,24 @@
 #include "batz.h"              /* where program specific stuff is defined */
 
+extern void SetDrawTextSize(double size);
+extern void Gtk3RequestRedraw(void);
+
+static void toggle_drawing_text_size(Widget widget, void *data)
+	{
+	static int large = 0;
+	(void) widget;
+	(void) data;
+	large = !large;
+	SetDrawTextSize(large ? 16.0 : 10.0);
+	Gtk3RequestRedraw();
+	}
+
 void init_display(int argc, char **argv, MyProgram *me)
 	{
   	char cvalue[4];
   	float coupe=0.5;
   	int width;
-	XFont my_font = GetFont("-adobe-helvetica-bold-i-normal--0-480-0-0-p-0-iso8859-1");	/*on est rendu a w[103] et on est limite a w[200] cf batz.h*/
+	XFont my_font = GetFont("-adobe-helvetica-bold-i-normal--0-480-0-0-p-0-iso8859-1");	/*on est rendu a w[106] et on est limite a w[200] cf batz.h*/
 	if (OpenDisplay(argc, argv) == FALSE) return;
 	w[0]  = MakeMenu("File");
    	if (my_font != NULL) {        SetWidgetFont(w[0], my_font);     }
@@ -54,6 +67,7 @@ void init_display(int argc, char **argv, MyProgram *me)
 	w[86]  = MakeMenuItem(w[3], "immersion",			Checked_immersion, 			me);
 	//w[104]  = MakeMenuItem(w[3], "animation_eigenvalue", 		Checked_animation_eigenvalue, 		me);
 	w[103]  = MakeMenuItem(w[3], "symmetry/no symmetry", 		Checked_symmetry_no_symmetry, 		me);
+	w[106] = MakeMenuItem(w[3], "Font size", 			toggle_drawing_text_size, 		NULL);
 	
 	w[19] = MakeMenu("Element information");
 	w[20] = MakeMenuItem(w[19], "twines_contact", 			Checked_angle_fils, 		me);
