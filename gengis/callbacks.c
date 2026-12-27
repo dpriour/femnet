@@ -87,6 +87,15 @@ void mode_create_point(Widget w, void *data)
     printf("Mode: Create point - click inside a panel near its edge\n");
 }
 
+void mode_create_point_on_cable(Widget w, void *data)
+{
+    MyProgram *me = (MyProgram *)data;
+    me->current_mode = MODE_CREATE_POINT_ON_CABLE;
+    me->current_poly = -1;
+    me->temp_point = -1;
+    printf("Mode: Create point on cable - click near a cable\n");
+}
+
 void mode_delete_panel(Widget w, void *data)
 {
     MyProgram *me = (MyProgram *)data;
@@ -263,10 +272,10 @@ void set_view_plane(Widget w, void *data)
 
 /* ===== CALLBACKS POUR LES ÉVÉNEMENTS SOURIS ===== */
 
-/* Find a closed panel containing the screen click and its nearest edge. */
+/* Find the nearest edge of a closed panel in screen coordinates. */
 static int find_panel_edge_for_click(MyProgram *me, int x, int y,
                                      int *panel_idx_out, int *edge_idx_out,
-                                     double *edge_t_out)
+                                     double *edge_t_out, int inside_required)
 {
     int i, j;
     double closest_dist2 = 0.0, closest_t = 0.0;
@@ -305,7 +314,7 @@ static int find_panel_edge_for_click(MyProgram *me, int x, int y,
                     inside = !inside;
             }
         }
-        if (!inside) continue;
+        if (inside_required && !inside) continue;
 
         for (j = 0; j < panel->num_points; j++) {
             int next = (j + 1) % panel->num_points;
@@ -357,14 +366,13 @@ void button_down(Widget w, int button, int x, int y, void *data)
 
     /* Gérer le zoom avec la molette */
     if (button == 4) {  /* Molette vers le haut = Zoom In */
-        me->zoom_factor *= 1.1;
+        zoom_at_center(me, me->zoom_factor * 1.1);
         printf("Zoom: %.2fx\n", me->zoom_factor);
                 /* Redraw handled by gtk_widget_queue_draw in gtk3_main.c */
         return;
     }
     if (button == 5) {  /* Molette vers le bas = Zoom Out */
-        me->zoom_factor /= 1.1;
-        if (me->zoom_factor < 0.1) me->zoom_factor = 0.1;
+        zoom_at_center(me, me->zoom_factor / 1.1);
         printf("Zoom: %.2fx\n", me->zoom_factor);
                 /* Redraw handled by gtk_widget_queue_draw in gtk3_main.c */
         return;
@@ -391,30 +399,12 @@ void button_down(Widget w, int button, int x, int y, void *data)
             int poly_idx = -1, edge_idx = -1;
             double t;
 
-            /* Le helper ne retourne un bord que si le clic est dans un panel
-             * fermé. On conserve une tolérance de 15 pixels autour du bord. */
+            /* Le clic doit être dans le panneau ; le helper renvoie alors
+             * son côté le plus proche sans limite de distance. */
             if (find_panel_edge_for_click(me, x, y, &panel_idx,
-                                          &candidate_edge, &t)) {
-                Panel *panel = &me->panels[panel_idx];
-                int a_idx = panel->points[candidate_edge];
-                int b_idx = panel->points[(candidate_edge + 1) % panel->num_points];
-                int ax, ay, bx, by;
-                double dx, dy, px, py, ex, ey;
-
-                world_to_screen(me, me->points[a_idx].x, me->points[a_idx].y,
-                                me->points[a_idx].z, &ax, &ay);
-                world_to_screen(me, me->points[b_idx].x, me->points[b_idx].y,
-                                me->points[b_idx].z, &bx, &by);
-                dx = bx - ax;
-                dy = by - ay;
-                px = ax + t * dx;
-                py = ay + t * dy;
-                ex = x - px;
-                ey = y - py;
-                if (ex * ex + ey * ey <= 15.0 * 15.0) {
-                    poly_idx = panel_idx;
-                    edge_idx = candidate_edge;
-                }
+                                          &candidate_edge, &t, TRUE)) {
+                poly_idx = panel_idx;
+                edge_idx = candidate_edge;
             }
 
             if ((poly_idx != -1) && (edge_idx != -1)) {
@@ -488,94 +478,16 @@ void button_down(Widget w, int button, int x, int y, void *data)
 
 
     case MODE_MODIFY_PANEL:
-        /* Détecter le côté de panele cliqué */
         {
-            int wx, wy, wz;
-            int i, j;
-            int found = FALSE;
             int poly_idx = -1, edge_idx = -1;
-            Panel *poly1 = &me->panels[0];
-            int p1_idx1 = poly1->points[0];
-            int p2_idx1 = poly1->points[1];
-                    double x1, y1, x2, y2, wx_2d, wy_2d;
-                    switch (me->view_plane) {
-                        case 1:  /* Normal=X, écran montre Y,Z */
-                            x1 = me->points[p1_idx1].y;
-                            y1 = me->points[p1_idx1].z;
-                            x2 = me->points[p2_idx1].y;
-                            y2 = me->points[p2_idx1].z;
-                            break;
-                        case 2:  /* Normal=Y, écran montre Z,X */
-                            x1 = me->points[p1_idx1].z;
-                            y1 = me->points[p1_idx1].x;
-                            x2 = me->points[p2_idx1].z;
-                            y2 = me->points[p2_idx1].x;
-                            break;
-                        case 3:  /* Normal=Z, écran montre X,Y */
-                        default:
-                            x1 = me->points[p1_idx1].x;
-                            y1 = me->points[p1_idx1].y;
-                            x2 = me->points[p2_idx1].x;
-                            y2 = me->points[p2_idx1].y;
-                            break;
-                    }
-            double min_dist = sqrt((x2-x1)*(x2-x1) + (y2-y1)*(y2-y1));
-            printf("min_dist %4.0lf\n",min_dist);
+            int candidate_panel, candidate_edge;
+            double t;
 
-            screen_to_world(me, x, y, &wx, &wy, &wz);
-
-            /* Chercher le côté le plus proche */
-            for (i = 0; i < me->num_panels && !found; i++) {
-                Panel *poly = &me->panels[i];
-                for (j = 0; j < poly->num_points; j++) {
-                    int p1_idx = poly->points[j];
-                    int p2_idx = poly->points[(j+1) % poly->num_points];
-
-                    /* Ne pas traiter le dernier côté si non fermé */
-                    if (j == poly->num_points - 1 && !poly->closed) continue;
-
-                    /* Extraire les bonnes coordonnées selon le plan de vue */
-
-                    switch (me->view_plane) {
-                        case 1:  /* Normal=X, écran montre Y,Z */
-                            x1 = me->points[p1_idx].y;
-                            y1 = me->points[p1_idx].z;
-                            x2 = me->points[p2_idx].y;
-                            y2 = me->points[p2_idx].z;
-                            wx_2d = wy;
-                            wy_2d = wz;
-                            break;
-                        case 2:  /* Normal=Y, écran montre Z,X */
-                            x1 = me->points[p1_idx].z;
-                            y1 = me->points[p1_idx].x;
-                            x2 = me->points[p2_idx].z;
-                            y2 = me->points[p2_idx].x;
-                            wx_2d = wz;
-                            wy_2d = wx;
-                            break;
-                        case 3:  /* Normal=Z, écran montre X,Y */
-                        default:
-                            x1 = me->points[p1_idx].x;
-                            y1 = me->points[p1_idx].y;
-                            x2 = me->points[p2_idx].x;
-                            y2 = me->points[p2_idx].y;
-                            wx_2d = wx;
-                            wy_2d = wy;
-                            break;
-                    }
-                    double lN = sqrt((y2-y1)*(y2-y1) + (x1-x2)*(x1-x2));
-                    double alpha = ((wx_2d-x1)*(x2-x1)+(wy_2d-y1)*(y2-y1)) / ((x2-x1)*(x2-x1)+(y2-y1)*(y2-y1));
-                    double beta = ((wx_2d-x1)*(y2-y1)+(wy_2d-y1)*(x1-x2)) / ((x2-x1)*(x2-x1)+(y2-y1)*(y2-y1));
-                    double dist = beta * lN;
-		    printf("w %4.0lf %4.0lf xyz %4d %4d %4d x1y1 %4.0lf %4.0lf",wx_2d,wy_2d,me->points[p1_idx].x,me->points[p1_idx].y,me->points[p1_idx].z,x1,y1);
-                    printf(" dist %6.2lf\n",dist);
-                    if ((dist < min_dist) && (dist > 0.0) && (alpha >= 0.0) && (alpha <= 1.0))
-                    {
-                    min_dist = dist;
-                    poly_idx = i;
-                    edge_idx = j;
-                    }
-                }
+            /* Le clic intérieur choisit le côté le plus proche du panneau. */
+            if (find_panel_edge_for_click(me, x, y, &candidate_panel,
+                                          &candidate_edge, &t, TRUE)) {
+                poly_idx = candidate_panel;
+                edge_idx = candidate_edge;
             }
 
             if ((poly_idx != -1) && (edge_idx != -1)) {
@@ -1207,7 +1119,7 @@ void button_down(Widget w, int button, int x, int y, void *data)
             Point *a, *b, *new_point;
             int point_idx, next_slot, edge_type;
 
-            if (!find_panel_edge_for_click(me, x, y, &panel_idx, &edge_idx, &t)) {
+            if (!find_panel_edge_for_click(me, x, y, &panel_idx, &edge_idx, &t, TRUE)) {
                 printf("Click inside a closed panel to create a point on its nearest edge\n");
                 break;
             }
@@ -1249,6 +1161,92 @@ void button_down(Widget w, int button, int x, int y, void *data)
             panel->num_points++;
             printf("Point %d created on edge %d of panel %d\n",
                    point_idx + 1, edge_idx + 1, panel_idx + 1);
+        }
+        break;
+
+    case MODE_CREATE_POINT_ON_CABLE:
+        {
+            int i, closest_cable = -1;
+            int new_point_idx;
+            double closest_dist2 = 0.0, closest_t = 0.0;
+
+            if (me->num_cables == 0) {
+                printf("No cable found\n");
+                break;
+            }
+            if (me->num_points >= MAX_POINTS) {
+                printf("Cannot split cable: maximum number of points reached\n");
+                break;
+            }
+            if (me->num_cables >= MAX_CABLES) {
+                printf("Cannot split cable: maximum number of cables reached\n");
+                break;
+            }
+
+            /* Choisir le câble dont la projection est la plus proche du clic. */
+            for (i = 0; i < me->num_cables; i++) {
+                Cable *cable = &me->cables[i];
+                Point *a, *b;
+                int ax, ay, bx, by;
+                double dx, dy, len2, t, px, py, ex, ey, dist2;
+
+                if (cable->p1 < 0 || cable->p1 >= me->num_points ||
+                    cable->p2 < 0 || cable->p2 >= me->num_points ||
+                    !me->points[cable->p1].used || !me->points[cable->p2].used)
+                    continue;
+
+                a = &me->points[cable->p1];
+                b = &me->points[cable->p2];
+                world_to_screen(me, a->x, a->y, a->z, &ax, &ay);
+                world_to_screen(me, b->x, b->y, b->z, &bx, &by);
+                dx = bx - ax;
+                dy = by - ay;
+                len2 = dx * dx + dy * dy;
+                t = len2 > 0.0 ? ((x - ax) * dx + (y - ay) * dy) / len2 : 0.0;
+                if (t < 0.0) t = 0.0;
+                if (t > 1.0) t = 1.0;
+                px = ax + t * dx;
+                py = ay + t * dy;
+                ex = x - px;
+                ey = y - py;
+                dist2 = ex * ex + ey * ey;
+                if (closest_cable < 0 || dist2 < closest_dist2) {
+                    closest_cable = i;
+                    closest_dist2 = dist2;
+                    closest_t = t;
+                }
+            }
+
+            if (closest_cable < 0) {
+                printf("No valid cable found\n");
+                break;
+            }
+
+            save_state(me);
+            {
+                Cable old_cable = me->cables[closest_cable];
+                Point *a = &me->points[old_cable.p1];
+                Point *b = &me->points[old_cable.p2];
+                Point *new_point;
+                Cable second_cable = old_cable;
+
+                new_point_idx = me->num_points++;
+                new_point = &me->points[new_point_idx];
+                new_point->x = (int)lrint(a->x + closest_t * (b->x - a->x));
+                new_point->y = (int)lrint(a->y + closest_t * (b->y - a->y));
+                new_point->z = (int)lrint(a->z + closest_t * (b->z - a->z));
+                new_point->u = a->u + closest_t * (b->u - a->u);
+                new_point->v = a->v + closest_t * (b->v - a->v);
+                new_point->type = a->type;
+                new_point->selected = FALSE;
+                new_point->used = TRUE;
+
+                me->cables[closest_cable].p2 = new_point_idx;
+                second_cable.p1 = new_point_idx;
+                me->cables[me->num_cables++] = second_cable;
+            }
+            printf("Cable %d split at point %d; cable characteristics copied\n",
+                   closest_cable + 1, new_point_idx + 1);
         }
         break;
 
@@ -1408,6 +1406,21 @@ void button_down(Widget w, int button, int x, int y, void *data)
         }
         break;
     }
+}
+
+/* Ajuster le pan pour conserver le point du monde au centre de l'écran. */
+void zoom_at_center(MyProgram *me, float new_zoom)
+{
+    float old_zoom = me->zoom_factor;
+    float cx = me->draw_area_width / 2.0f;
+    float cy = (me->draw_area_height - 1) / 2.0f;
+
+    if (new_zoom < 0.1f) new_zoom = 0.1f;
+    if (old_zoom <= 0.0f) old_zoom = 1.0f;
+    me->pan_x = (int)lrintf(cx - (cx - me->pan_x) * new_zoom / old_zoom);
+    me->pan_y = (int)lrintf(cy - (me->draw_area_height - 1) +
+                            (me->draw_area_height - 1 + me->pan_y - cy) * new_zoom / old_zoom);
+    me->zoom_factor = new_zoom;
 }
 
 void button_up(Widget w, int button, int x, int y, void *data)
@@ -1813,46 +1826,46 @@ void draw_everything(MyProgram *me)
 		if ((window_width>100) && (window_width<=1000))
 			{
                 	world_to_screen(me, 0, 100, 0, &sx1, &sy1);
-                	DrawText("Y", sx1, sy1 + 20);
+                	DrawTextSized("Y", sx1, sy1 + 20, me->number_font_size);
 			for (no=-20;no<=20;no++)
 				{
 				x_tick = no*100;
                 		world_to_screen(me, 0, x_tick, 0, &sx1, &sy1);
                			DrawLine(sx1, sy1, sx1, sy1+5);
                 		sprintf(num_str, "%3.0fpx", x_tick);
-                		DrawText(num_str, sx1, sy1 - 5);
+                		DrawTextSized(num_str, sx1, sy1 - 5, me->number_font_size);
 				}
 			}
 		if ((window_width>10) && (window_width<=100))
 			{
                 	world_to_screen(me, 0, 10, 0, &sx1, &sy1);
-                	DrawText("Y", sx1, sy1 + 20);
+                	DrawTextSized("Y", sx1, sy1 + 20, me->number_font_size);
 			for (no=-20;no<=20;no++)
 				{
 				x_tick = no*10;
                 		world_to_screen(me, 0, x_tick, 0, &sx1, &sy1);
                			DrawLine(sx1, sy1, sx1, sy1+5);
                 		sprintf(num_str, "%2.0fpx", x_tick);
-                		DrawText(num_str, sx1, sy1 - 5);
+                		DrawTextSized(num_str, sx1, sy1 - 5, me->number_font_size);
 				}
 			}
 		if ((window_width>1) && (window_width<=10))
 			{
                 	world_to_screen(me, 0, 1, 0, &sx1, &sy1);
-                	DrawText("Y", sx1, sy1 + 20);
+                	DrawTextSized("Y", sx1, sy1 + 20, me->number_font_size);
 			for (no=-20;no<=20;no++)
 				{
 				x_tick = no*1;
                 		world_to_screen(me, 0, x_tick, 0, &sx1, &sy1);
                			DrawLine(sx1, sy1, sx1, sy1+5);
                 		sprintf(num_str, "%1.0fpx", x_tick);
-                		DrawText(num_str, sx1, sy1 - 5);
+                		DrawTextSized(num_str, sx1, sy1 - 5, me->number_font_size);
 				}
 			}
 		if ((window_width>0.1) && (window_width<=1))
 			{
                 	world_to_screen_float(me, 0, 0.1, 0, &sx1, &sy1);
-	               	DrawText("Y", sx1, sy1 + 20);
+	               	DrawTextSized("Y", sx1, sy1 + 20, me->number_font_size);
 			for (no=-20;no<=20;no++)
 				{
 				x_tick = no*0.1;
@@ -1860,7 +1873,7 @@ void draw_everything(MyProgram *me)
                 		world_to_screen_float(me, 0, x_tick, 0, &sx1, &sy1);
                			DrawLine(sx1, sy1, sx1, sy1+5);
                 		sprintf(num_str, "%1.1fpx", x_tick);
-                		DrawText(num_str, sx1, sy1 - 5);
+                		DrawTextSized(num_str, sx1, sy1 - 5, me->number_font_size);
 				}
 			}
 
@@ -1872,46 +1885,46 @@ void draw_everything(MyProgram *me)
 		if ((window_height>100) && (window_height<=1000))
 			{
        	        	world_to_screen(me, 0, 0, 100, &sx1, &sy1);
-                	DrawText("Z", sx1 + 5, sy1);
+                	DrawTextSized("Z", sx1 + 5, sy1, me->number_font_size);
 			for (no=-20;no<=20;no++)
 				{
 				y_tick = no*100;
                 		world_to_screen(me, 0, 0, y_tick, &sx1, &sy1);
                			DrawLine(sx1, sy1, sx1+5, sy1);
                 		sprintf(num_str, "%3.0fpx", y_tick);
-                		DrawText(num_str, sx1 - 40, sy1);
+                		DrawTextSized(num_str, sx1 - 40, sy1, me->number_font_size);
 				}
 			}
 		if ((window_height>10) && (window_height<=100))
 			{
        	        	world_to_screen(me, 0, 0, 10, &sx1, &sy1);
-                	DrawText("Z", sx1 + 5, sy1);
+                	DrawTextSized("Z", sx1 + 5, sy1, me->number_font_size);
 			for (no=-20;no<=20;no++)
 				{
 				y_tick = no*10;
                 		world_to_screen(me, 0, 0, y_tick, &sx1, &sy1);
                			DrawLine(sx1, sy1, sx1+5, sy1);
                 		sprintf(num_str, "%2.0fpx", y_tick);
-                		DrawText(num_str, sx1 - 35, sy1);
+                		DrawTextSized(num_str, sx1 - 35, sy1, me->number_font_size);
 				}
 			}
 		if ((window_height>1) && (window_height<=10))
 			{
        	        	world_to_screen(me, 0, 0, 1, &sx1, &sy1);
-                	DrawText("Z", sx1 + 5, sy1);
+                	DrawTextSized("Z", sx1 + 5, sy1, me->number_font_size);
 			for (no=-20;no<=20;no++)
 				{
 				y_tick = no*1;
                 		world_to_screen(me, 0, 0, y_tick, &sx1, &sy1);
                			DrawLine(sx1, sy1, sx1+5, sy1);
                 		sprintf(num_str, "%1.0fpx", y_tick);
-                		DrawText(num_str, sx1 - 20, sy1);
+                		DrawTextSized(num_str, sx1 - 20, sy1, me->number_font_size);
 				}
 			}
 		if ((window_height>0.1) && (window_height<=1))
 			{
        	        	world_to_screen_float(me, 0, 0, 0.1, &sx1, &sy1);
-                	DrawText("Z", sx1 + 5, sy1);
+                	DrawTextSized("Z", sx1 + 5, sy1, me->number_font_size);
 			for (no=-20;no<=20;no++)
 				{
 				y_tick = no*0.1;
@@ -1919,7 +1932,7 @@ void draw_everything(MyProgram *me)
                 		world_to_screen_float(me, 0, 0, y_tick, &sx1, &sy1);
                			DrawLine(sx1, sy1, sx1+5, sy1);
                 		sprintf(num_str, "%1.1fpx", y_tick);
-                		DrawText(num_str, sx1 - 40, sy1);
+                		DrawTextSized(num_str, sx1 - 40, sy1, me->number_font_size);
 				}
 			}
                 break;
@@ -1932,46 +1945,46 @@ void draw_everything(MyProgram *me)
 		if ((window_width>100) && (window_width<=1000))
 			{
                 	world_to_screen(me, 0, 0, 100, &sx1, &sy1);
-                	DrawText("Z", sx1, sy1 + 20);
+                	DrawTextSized("Z", sx1, sy1 + 20, me->number_font_size);
 			for (no=-20;no<=20;no++)
 				{
 				x_tick = no*100;
                 		world_to_screen(me, 0, 0, x_tick, &sx1, &sy1);
                			DrawLine(sx1, sy1, sx1, sy1+5);
                 		sprintf(num_str, "%3.0fpx", x_tick);
-                		DrawText(num_str, sx1, sy1 - 5);
+                		DrawTextSized(num_str, sx1, sy1 - 5, me->number_font_size);
 				}
 			}
 		if ((window_width>10) && (window_width<=100))
 			{
                 	world_to_screen(me, 0, 0, 10, &sx1, &sy1);
-                	DrawText("Z", sx1, sy1 + 20);
+                	DrawTextSized("Z", sx1, sy1 + 20, me->number_font_size);
 			for (no=-20;no<=20;no++)
 				{
 				x_tick = no*10;
                 		world_to_screen(me, 0, 0, x_tick, &sx1, &sy1);
                			DrawLine(sx1, sy1, sx1, sy1+5);
                 		sprintf(num_str, "%2.0fpx", x_tick);
-                		DrawText(num_str, sx1, sy1 - 5);
+                		DrawTextSized(num_str, sx1, sy1 - 5, me->number_font_size);
 				}
 			}
 		if ((window_width>1) && (window_width<=10))
 			{
                 	world_to_screen(me, 0, 0, 1, &sx1, &sy1);
-                	DrawText("Z", sx1, sy1 + 20);
+                	DrawTextSized("Z", sx1, sy1 + 20, me->number_font_size);
 			for (no=-20;no<=20;no++)
 				{
 				x_tick = no*1;
                 		world_to_screen(me, 0, 0, x_tick, &sx1, &sy1);
                			DrawLine(sx1, sy1, sx1, sy1+5);
                 		sprintf(num_str, "%1.0fpx", x_tick);
-                		DrawText(num_str, sx1, sy1 - 5);
+                		DrawTextSized(num_str, sx1, sy1 - 5, me->number_font_size);
 				}
 			}
 		if ((window_width>0.1) && (window_width<=1))
 			{
                 	world_to_screen_float(me, 0, 0, 0.1, &sx1, &sy1);
-	               	DrawText("Z", sx1, sy1 + 20);
+	               	DrawTextSized("Z", sx1, sy1 + 20, me->number_font_size);
 			for (no=-20;no<=20;no++)
 				{
 				x_tick = no*0.1;
@@ -1979,7 +1992,7 @@ void draw_everything(MyProgram *me)
                 		world_to_screen_float(me, 0, 0, x_tick, &sx1, &sy1);
                			DrawLine(sx1, sy1, sx1, sy1+5);
                 		sprintf(num_str, "%1.1fpx", x_tick);
-                		DrawText(num_str, sx1, sy1 - 5);
+                		DrawTextSized(num_str, sx1, sy1 - 5, me->number_font_size);
 				}
 			}
 
@@ -1990,53 +2003,53 @@ void draw_everything(MyProgram *me)
 		if ((window_height>100) && (window_height<=1000))
 			{
        	        	world_to_screen(me, 100, 0, 0, &sx1, &sy1);
-                	DrawText("X", sx1 + 5, sy1);
+                	DrawTextSized("X", sx1 + 5, sy1, me->number_font_size);
 			for (no=-20;no<=20;no++)
 				{
 				y_tick = no*100;
                 		world_to_screen(me, y_tick, 0, 0, &sx1, &sy1);
                			DrawLine(sx1, sy1, sx1+5, sy1);
                 		sprintf(num_str, "%3.0fpx", y_tick);
-                		DrawText(num_str, sx1 - 40, sy1);
+                		DrawTextSized(num_str, sx1 - 40, sy1, me->number_font_size);
 				}
 			}
 		if ((window_height>10) && (window_height<=100))
 			{
        	        	world_to_screen(me, 10, 0, 0, &sx1, &sy1);
-                	DrawText("X", sx1 + 5, sy1);
+                	DrawTextSized("X", sx1 + 5, sy1, me->number_font_size);
 			for (no=-20;no<=20;no++)
 				{
 				y_tick = no*10;
                 		world_to_screen(me, y_tick, 0, 0, &sx1, &sy1);
                			DrawLine(sx1, sy1, sx1+5, sy1);
                 		sprintf(num_str, "%2.0fpx", y_tick);
-                		DrawText(num_str, sx1 - 35, sy1);
+                		DrawTextSized(num_str, sx1 - 35, sy1, me->number_font_size);
 				}
 			}
 		if ((window_height>1) && (window_height<=10))
 			{
        	        	world_to_screen(me, 1, 0, 0, &sx1, &sy1);
-                	DrawText("X", sx1 + 5, sy1);
+                	DrawTextSized("X", sx1 + 5, sy1, me->number_font_size);
 			for (no=-20;no<=20;no++)
 				{
 				y_tick = no*1;
                 		world_to_screen(me, y_tick, 0, 0, &sx1, &sy1);
                			DrawLine(sx1, sy1, sx1+5, sy1);
                 		sprintf(num_str, "%1.0fpx", y_tick);
-                		DrawText(num_str, sx1 - 20, sy1);
+                		DrawTextSized(num_str, sx1 - 20, sy1, me->number_font_size);
 				}
 			}
 		if ((window_height>0.1) && (window_height<=1))
 			{
        	        	world_to_screen_float(me, 0.1, 0, 0, &sx1, &sy1);
-                	DrawText("X", sx1 + 5, sy1);
+                	DrawTextSized("X", sx1 + 5, sy1, me->number_font_size);
 			for (no=-20;no<=20;no++)
 				{
 				y_tick = no*0.1;
                 		world_to_screen_float(me, y_tick, 0, 0, &sx1, &sy1);
                			DrawLine(sx1, sy1, sx1+5, sy1);
                 		sprintf(num_str, "%1.1fpx", y_tick);
-                		DrawText(num_str, sx1 - 40, sy1);
+                		DrawTextSized(num_str, sx1 - 40, sy1, me->number_font_size);
 				}
 			}
                 break;
@@ -2096,7 +2109,7 @@ void draw_everything(MyProgram *me)
         world_to_screen_float(me, tick, 0, 0, &sx1, &sy1);
         DrawLine(sx1, sy1 - 4, sx1, sy1 + 4);
         snprintf(label, sizeof(label), "%.*fpx", precision, tick);
-        DrawText(label, sx1 - 15, sy1 + 8);
+        DrawTextSized(label, sx1 - 15, sy1 + 8, me->number_font_size);
     }
 
     /* Graduations et valeurs de l'axe Y. */
@@ -2106,11 +2119,11 @@ void draw_everything(MyProgram *me)
         world_to_screen_float(me, 0, tick, 0, &sx1, &sy1);
         DrawLine(sx1 - 4, sy1, sx1 + 4, sy1);
         snprintf(label, sizeof(label), "%.*fpx", precision, tick);
-        DrawText(label, sx1 - 42, sy1 - 5);
+        DrawTextSized(label, sx1 - 42, sy1 - 5, me->number_font_size);
     }
 
-    DrawText("X", me->draw_area_width - 20, axis_y - 15);
-    DrawText("Y", axis_x + 8, 10);
+    DrawTextSized("X", me->draw_area_width - 20, axis_y - 15, me->number_font_size);
+    DrawTextSized("Y", axis_x + 8, 10, me->number_font_size);
 }
                 break;
         }
@@ -2119,7 +2132,7 @@ void draw_everything(MyProgram *me)
         //world_to_screen(me, 0, 0, 0, &sx1, &sy1);
         //DrawLine(sx1-5, sy1, sx1+5, sy1);
         //DrawLine(sx1, sy1-5, sx1, sy1+5);
-        //DrawText("0", sx1-10, sy1+15);
+        //DrawTextSized("0", sx1-10, sy1+15, me->number_font_size);
     }
 
     /* Dessiner les paneles EN PREMIER (en arrière-plan) */
@@ -2223,7 +2236,7 @@ void draw_everything(MyProgram *me)
                 char num_str[16];
                 world_to_screen(me, me->points[i].x, me->points[i].y, me->points[i].z, &sx, &sy);
                 sprintf(num_str, "%d", i+1);
-                DrawText(num_str, sx + 8, sy - 8);
+                DrawTextSized(num_str, sx + 8, sy - 8, me->number_font_size);
             }
         }
     }
@@ -2248,7 +2261,7 @@ void draw_everything(MyProgram *me)
                 center_z /= me->panels[i].num_points;
                 world_to_screen(me, center_x, center_y, center_z, &sx, &sy);
                 sprintf(num_str, "P%d", i+1);
-                DrawText(num_str, sx, sy);
+                DrawTextSized(num_str, sx, sy, me->number_font_size);
             }
         }
     }
@@ -2267,7 +2280,7 @@ void draw_everything(MyProgram *me)
             char num_str[16];
             world_to_screen(me, mid_x, mid_y, mid_z, &sx, &sy);
             sprintf(num_str, "S%d", i+1);
-            DrawText(num_str, sx, sy);
+            DrawTextSized(num_str, sx, sy, me->number_font_size);
         }
     }
 
@@ -2335,7 +2348,7 @@ void draw_everything(MyProgram *me)
 
             world_to_screen(me, center_x, center_y, center_z, &sx, &sy);
             sprintf(num_str, "I%d", i+1);
-            DrawText(num_str, sx, sy);
+            DrawTextSized(num_str, sx, sy, me->number_font_size);
         }
         free(adjacency);
         free(components);
@@ -2351,7 +2364,7 @@ void draw_everything(MyProgram *me)
                 char type_str[16];
                 world_to_screen(me, me->points[i].x, me->points[i].y, me->points[i].z, &sx, &sy);
                 sprintf(type_str, "T%d", me->points[i].type);
-                DrawText(type_str, sx + 8, sy + 8);
+                DrawTextSized(type_str, sx + 8, sy + 8, me->number_font_size);
             }
         }
     }
@@ -2376,7 +2389,7 @@ void draw_everything(MyProgram *me)
                 center_z /= me->panels[i].num_points;
                 world_to_screen(me, center_x, center_y, center_z, &sx, &sy);
                 sprintf(type_str, "T%d", me->panels[i].type);
-                DrawText(type_str, sx, sy + 15);
+                DrawTextSized(type_str, sx, sy + 15, me->number_font_size);
             }
         }
     }
@@ -2400,7 +2413,7 @@ void draw_everything(MyProgram *me)
                 char type_str[16];
                 world_to_screen(me, mid_x, mid_y, mid_z, &sx, &sy);
                 sprintf(type_str, "T%d", poly->edge_types[j]);
-                DrawText(type_str, sx, sy);
+                DrawTextSized(type_str, sx, sy, me->number_font_size);
             }
         }
     }
@@ -2419,7 +2432,7 @@ void draw_everything(MyProgram *me)
             char type_str[16];
             world_to_screen(me, mid_x, mid_y, mid_z, &sx, &sy);
             sprintf(type_str, "T%d", me->cables[i].type);
-            DrawText(type_str, sx, sy + 15);
+            DrawTextSized(type_str, sx, sy + 15, me->number_font_size);
         }
     }
 
@@ -2467,12 +2480,12 @@ void draw_everything(MyProgram *me)
                                 me->points[point_idx].z, &sx, &sy);
                 if (me->show_u_coordinates) {
                     sprintf(coordinate_text, "U=%.2f", me->points[point_idx].u);
-                    DrawText(coordinate_text, sx + 8, sy + 16);
+                    DrawTextSized(coordinate_text, sx + 8, sy + 16, me->number_font_size);
                     text_y = 16;
                 }
                 if (me->show_v_coordinates) {
                     sprintf(coordinate_text, "V=%.2f", me->points[point_idx].v);
-                    DrawText(coordinate_text, sx + 8, sy + text_y + 16);
+                    DrawTextSized(coordinate_text, sx + 8, sy + text_y + 16, me->number_font_size);
                 }
             }
         }
@@ -3186,9 +3199,44 @@ skip_don_details:
                 }
             }
 
-            /* Garder les définitions de types du fichier .don chargé. */
+            /* Garder les définitions chargées, en actualisant le compteur
+             * lorsque de nouveaux types de nœuds ont été utilisés. */
             if (me->don_node_types != NULL) {
-                fputs(me->don_node_types, fp_don);
+                const char *line = me->don_node_types;
+                int declared_node_types = 0;
+                while (*line) {
+                    const char *line_end = strchr(line, '\n');
+                    size_t line_len = line_end ? (size_t)(line_end - line) : strlen(line);
+                    char line_copy[256];
+                    size_t copy_len = line_len < sizeof(line_copy) - 1 ? line_len : sizeof(line_copy) - 1;
+                    memcpy(line_copy, line, copy_len);
+                    line_copy[copy_len] = '\0';
+                    if (strstr(line_copy, "Number of types of nodes") != NULL) {
+                        int parsed_count;
+                        const char *colon = strchr(line_copy, ':');
+                        if (colon != NULL && sscanf(colon + 1, "%d", &parsed_count) == 1)
+                            declared_node_types = parsed_count;
+                        fprintf(fp_don, "Number of types of nodes: %d", max_node_type > declared_node_types ? max_node_type : declared_node_types);
+                    } else {
+                        fwrite(line, 1, line_len, fp_don);
+                    }
+                    if (line_end) fputc('\n', fp_don);
+                    line = line_end ? line_end + 1 : line + line_len;
+                }
+
+                /* Ajouter des définitions par défaut pour les nouveaux types. */
+                for (i = declared_node_types + 1; i <= max_node_type; i++) {
+                    fprintf(fp_don, "\nNo du type:\t\t\t%d\n", i);
+                    fprintf(fp_don, "Mass X,Y,Z (kg):\t\t0.000000  0.000000  0.000000\n");
+                    fprintf(fp_don, "Added mass X,Y,Z (kg):\t0.000000  0.000000  0.000000\n");
+                    fprintf(fp_don, "Length X,Y,Z (m):\t\t0.000000  0.000000  0.000000\n");
+                    fprintf(fp_don, "Drag coefficient X,Y,Z:\t1.200000  1.200000  1.200000\n");
+                    fprintf(fp_don, "External forces X,Y,Z (N):\t0.000000  0.000000  0.000000\n");
+                    fprintf(fp_don, "Displacement X,Y,Z:\t\t1  1  1\n");
+                    fprintf(fp_don, "Limits X,Y,Z (m):\t\t0.000000  0.000000  0.000000\n");
+                    fprintf(fp_don, "Limits sens X,Y,Z:\t\t0  0  0\n");
+                    fprintf(fp_don, "Symetry X,Y,Z:\t\t0  0  0\n\n");
+                }
             } else {
             /* Valeurs initiales pour une structure créée dans Gengis. */
             fprintf(fp_don, "\nNumber of types of nodes: %d\n\n", max_node_type);
@@ -3657,6 +3705,73 @@ static int load_don_file(const char *filename, MyProgram *me)
         if (don_contains_ci(line, "Cables number")) {
             current_panel = -1;
             current_cable = -1;
+            continue;
+        }
+        /* Format .don utilisé notamment par cambouis1.don :
+         * Ca: id D: node x y z type node x y z type Kt: ... Ty: ... */
+        if (don_contains_ci(line, "Ca:")) {
+            int cable_id, node_id[2], endpoint_type[2], cable_type, bars;
+            double xyz[2][3], stiffness_t, stiffness_c, length;
+            double vol_mass, diameter, cd, f;
+            int fields;
+
+            current_panel = -1;
+            current_cable = -1;
+            fields = sscanf(line,
+                " Ca: %d D: %d %lf %lf %lf %d %d %lf %lf %lf %d"
+                " Kt: %lf Kc: %lf L: %lf Vm: %lf D: %lf Cd: %lf f: %lf Nb: %d Ty: %d",
+                &cable_id, &node_id[0], &xyz[0][0], &xyz[0][1], &xyz[0][2],
+                &endpoint_type[0], &node_id[1], &xyz[1][0], &xyz[1][1],
+                &xyz[1][2], &endpoint_type[1], &stiffness_t, &stiffness_c,
+                &length, &vol_mass, &diameter, &cd, &f, &bars, &cable_type);
+            if (fields != 20) {
+                printf("Warning: could not parse cable record: %s", line);
+                imported_cables++;
+                continue;
+            }
+            if (me->num_cables >= MAX_CABLES) {
+                truncated = TRUE;
+                imported_cables++;
+                continue;
+            }
+
+            {
+                Cable *cable = &me->cables[me->num_cables];
+                double uv[2][2];
+                for (i = 0; i < 2; i++) {
+                    switch (me->view_plane) {
+                        case 1: uv[i][0] = xyz[i][1]; uv[i][1] = xyz[i][2]; break;
+                        case 2: uv[i][0] = xyz[i][2]; uv[i][1] = xyz[i][0]; break;
+                        default: uv[i][0] = xyz[i][0]; uv[i][1] = xyz[i][1]; break;
+                    }
+                }
+                cable->p1 = don_find_or_add_point(me, xyz[0][0], xyz[0][1], xyz[0][2],
+                                                   uv[0][0], uv[0][1], endpoint_type[0]);
+                cable->p2 = don_find_or_add_point(me, xyz[1][0], xyz[1][1], xyz[1][2],
+                                                   uv[1][0], uv[1][1], endpoint_type[1]);
+                if (cable->p1 < 0 || cable->p2 < 0) {
+                    truncated = TRUE;
+                    imported_cables++;
+                    continue;
+                }
+                cable->type = cable_type;
+                cable->T_stiffness = stiffness_t;
+                cable->C_stiffness = stiffness_c;
+                cable->length = length;
+                cable->vol_mass = vol_mass;
+                cable->diameter = diameter;
+                cable->cd = cd;
+                cable->f = f;
+                cable->bars_number = bars;
+                current_cable = me->num_cables++;
+                if (cable_id > 0 && cable_id < MAX_DON_CABLE_IDS) {
+                    for (i = 0; i < 2; i++) {
+                        int slot = node_id[i] >= 1 && node_id[i] <= 2 ? node_id[i] - 1 : i;
+                        cable_nodes[cable_id][slot] = i == 0 ? cable->p1 : cable->p2;
+                    }
+                }
+            }
+            imported_cables++;
             continue;
         }
         if (don_contains_ci(line, "Cable:") && sscanf(strchr(line, ':') + 1, "%d", &file_id) == 1) {
@@ -4247,6 +4362,44 @@ void mode_align(Widget w, void *data)
 }
 
 /* ===== CALLBACKS POUR L'ALIGNEMENT ===== */
+
+void align_create_links(Widget w, void *data)
+{
+    MyProgram *me = (MyProgram *)data;
+    int i, previous = -1, created = 0;
+    (void)w;
+
+    if (me->num_selected < 2) {
+        printf("Select at least two points to create links\n");
+        return;
+    }
+
+    if (me->num_links >= MAX_LINKS) {
+        printf("Maximum number of links reached\n");
+        return;
+    }
+
+    save_state(me);
+    for (i = 0; i < me->num_points; i++) {
+        if (!me->points[i].used || !me->points[i].selected) {
+            continue;
+        }
+
+        if (previous >= 0) {
+            if (me->num_links >= MAX_LINKS) {
+                printf("Maximum number of links reached; created %d link(s)\n", created);
+                return;
+            }
+            me->links[me->num_links].p1 = previous;
+            me->links[me->num_links].p2 = i;
+            me->num_links++;
+            created++;
+        }
+        previous = i;
+    }
+
+    printf("Created %d link(s) between selected points in point order\n", created);
+}
 
 void align_modify_x(Widget w, void *data)
 {
