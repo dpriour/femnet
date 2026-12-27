@@ -6,6 +6,7 @@
 int WHITE=0, BLACK=1, RED=2, GREEN=3, BLUE=4, YELLOW=5;
 static GtkWidget *window, *vbox, *menubar, *area;
 static GtkWidget *current_menu;
+static int application_font_size=12;
 static cairo_t *cr;
 static GdkRGBA palette[512];
 static int colors=6, active_color=1, line_width=1;
@@ -90,7 +91,14 @@ int OpenDisplay(int argc,char **argv) {
     g_signal_connect(window,"destroy",G_CALLBACK(gtk_main_quit),NULL);
     vbox=gtk_box_new(GTK_ORIENTATION_VERTICAL,0); gtk_container_add(GTK_CONTAINER(window),vbox);
     menubar=gtk_menu_bar_new(); gtk_box_pack_start(GTK_BOX(vbox),menubar,FALSE,FALSE,0);
+    SetApplicationFontSize(12);
     return TRUE;
+}
+void SetApplicationFontSize(int size){
+    if(size<6)size=6;
+    if(size>48)size=48;
+    application_font_size=size;
+    if(area)gtk_widget_queue_draw(area);
 }
 void MainLoop(void){gtk_main();}
 void ShowDisplay(void){gtk_widget_show_all(window);}
@@ -139,7 +147,7 @@ void DrawPolyline(XPoint*p,int n){if(!cr||!p||n<2)return;source();cairo_move_to(
 void DrawFilledPolygon(XPoint*p,int n){if(!cr||!p||n<3)return;source();cairo_move_to(cr,p[0].x,p[0].y);for(int i=1;i<n;i++)cairo_line_to(cr,p[i].x,p[i].y);cairo_close_path(cr);cairo_fill(cr);}
 void DrawFilledBox(int x,int y,int w,int h){if(!cr)return;source();cairo_rectangle(cr,x,y,w,h);cairo_fill(cr);}
 void DrawBox(int x,int y,int w,int h){if(!cr)return;source();cairo_rectangle(cr,x,y,w,h);cairo_stroke(cr);}
-void DrawText(char*t,int x,int y){if(!cr||!t)return;source();cairo_move_to(cr,x,y);cairo_show_text(cr,t);}
+void DrawText(char*t,int x,int y){if(!cr||!t)return;source();cairo_select_font_face(cr,"Sans",CAIRO_FONT_SLANT_NORMAL,CAIRO_FONT_WEIGHT_NORMAL);cairo_set_font_size(cr,application_font_size);cairo_move_to(cr,x,y);cairo_show_text(cr,t);}
 void DrawArc(int x,int y,int w,int h,int a,int b){if(!cr)return;source();cairo_save(cr);cairo_translate(cr,x+w/2.0,y+h/2.0);cairo_scale(cr,w/2.0,h/2.0);cairo_arc(cr,0,0,1,a*M_PI/180.0,(a+b)*M_PI/180.0);cairo_restore(cr);cairo_stroke(cr);}
 void DrawFilledArc(int x,int y,int w,int h,int a,int b){if(!cr)return;source();cairo_save(cr);cairo_translate(cr,x+w/2.0,y+h/2.0);cairo_scale(cr,w/2.0,h/2.0);cairo_arc(cr,0,0,1,a*M_PI/180.0,(a+b)*M_PI/180.0);cairo_restore(cr);cairo_fill(cr);}
 void ClearDrawArea(void){if(cr){cairo_save(cr);cairo_set_source_rgb(cr,1,1,1);cairo_paint(cr);cairo_restore(cr);}}
@@ -158,3 +166,4 @@ char *GetDonFile(char *path){static char selected[4096];GtkWidget*d=gtk_file_cho
 char *GetStaFile(char *path){static char selected[4096];GtkWidget*d=gtk_file_chooser_dialog_new("Choisir un fichier .sta",GTK_WINDOW(window),GTK_FILE_CHOOSER_ACTION_OPEN,"Annuler",GTK_RESPONSE_CANCEL,"Ouvrir",GTK_RESPONSE_ACCEPT,NULL);GtkFileFilter*filter=gtk_file_filter_new();gtk_file_filter_set_name(filter,"Fichiers .sta");gtk_file_filter_add_pattern(filter,"*.sta");gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(d),filter);if(path)gtk_file_chooser_set_current_folder(GTK_FILE_CHOOSER(d),path);selected[0]='\0';if(gtk_dialog_run(GTK_DIALOG(d))==GTK_RESPONSE_ACCEPT){char *filename=gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(d));if(filename){g_strlcpy(selected,filename,sizeof(selected));g_free(filename);}}gtk_widget_destroy(d);return selected;}
 char *GetSavePngFile(char *suggested_name){static char selected[4096];GtkWidget*d=gtk_file_chooser_dialog_new("Enregistrer le dessin PNG",GTK_WINDOW(window),GTK_FILE_CHOOSER_ACTION_SAVE,"Annuler",GTK_RESPONSE_CANCEL,"Enregistrer",GTK_RESPONSE_ACCEPT,NULL);GtkFileFilter*filter=gtk_file_filter_new();gtk_file_filter_set_name(filter,"Images PNG");gtk_file_filter_add_pattern(filter,"*.png");gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(d),filter);gtk_file_chooser_set_do_overwrite_confirmation(GTK_FILE_CHOOSER(d),TRUE);if(suggested_name&&*suggested_name)gtk_file_chooser_set_current_name(GTK_FILE_CHOOSER(d),suggested_name);selected[0]='\0';if(gtk_dialog_run(GTK_DIALOG(d))==GTK_RESPONSE_ACCEPT){char *filename=gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(d));if(filename){g_strlcpy(selected,filename,sizeof(selected));g_free(filename);}}gtk_widget_destroy(d);return selected;}
 void edit(Widget w,void *data){GtkWidget*d,*spin;int value;d=gtk_dialog_new_with_buttons("Période des fils",GTK_WINDOW(window),GTK_DIALOG_MODAL,"Annuler",GTK_RESPONSE_CANCEL,"Valider",GTK_RESPONSE_ACCEPT,NULL);spin=gtk_spin_button_new_with_range(1,100000,1);value=periode_fils>0?periode_fils:1;gtk_spin_button_set_value(GTK_SPIN_BUTTON(spin),value);gtk_container_add(GTK_CONTAINER(gtk_dialog_get_content_area(GTK_DIALOG(d))),spin);gtk_widget_show_all(d);if(gtk_dialog_run(GTK_DIALOG(d))==GTK_RESPONSE_ACCEPT){periode_fils=(int)gtk_spin_button_get_value(GTK_SPIN_BUTTON(spin));initialisation_nb_fils();fils_contour_calculer();axe_T90_calculer();}gtk_widget_destroy(d);(void)w;(void)data;}
+void edit_font_size(Widget w,void *data){GtkWidget*d,*spin,*box,*label;d=gtk_dialog_new_with_buttons("Taille de la police",GTK_WINDOW(window),GTK_DIALOG_MODAL,"Annuler",GTK_RESPONSE_CANCEL,"Valider",GTK_RESPONSE_ACCEPT,NULL);box=gtk_box_new(GTK_ORIENTATION_HORIZONTAL,8);label=gtk_label_new("Taille (6 à 48 points) :");spin=gtk_spin_button_new_with_range(6,48,1);gtk_spin_button_set_value(GTK_SPIN_BUTTON(spin),application_font_size);gtk_box_pack_start(GTK_BOX(box),label,FALSE,FALSE,0);gtk_box_pack_start(GTK_BOX(box),spin,FALSE,FALSE,0);gtk_container_set_border_width(GTK_CONTAINER(box),12);gtk_container_add(GTK_CONTAINER(gtk_dialog_get_content_area(GTK_DIALOG(d))),box);gtk_widget_show_all(d);if(gtk_dialog_run(GTK_DIALOG(d))==GTK_RESPONSE_ACCEPT)SetApplicationFontSize(gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(spin)));gtk_widget_destroy(d);(void)w;(void)data;}
