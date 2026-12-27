@@ -25,6 +25,7 @@
 #define MODE_MOVE_POINT   13
 #define MODE_DELETE_POINT 14
 #define MODE_CREATE_POINT 15
+#define MODE_CREATE_POINT_ON_CABLE 16
 
 #define MAX_UNDO 10  /* Nombre maximum d'actions annulables */
 
@@ -170,6 +171,7 @@ typedef struct {
     int show_panel_numbers; /* 1 pour afficher les numéros des paneles */
     int show_cable_numbers; /* 1 pour afficher les numéros des cables */
     int show_link_numbers;    /* 1 pour afficher les numéros des interconnections */
+    int number_font_size;     /* taille de police des numéros affichés */
 
     /* Contrôle de l'affichage des types */
     int show_point_types;     /* 1 pour afficher les types des points */
