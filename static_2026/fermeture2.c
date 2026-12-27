@@ -505,7 +505,7 @@ void fermeture2()
 	  			for (zl = 1; zl<= 9; zl++)	k_elem[ 8][zl] = -Dfy3[zl];
 	  			for (zl = 1; zl<= 9; zl++)	k_elem[ 9][zl] = -Dfz3[zl];
 				
-				if (Structure.type_solver == 1)
+				if ((Structure.type_solver == 1 || Structure.type_solver == 3))
 				{	
 					/*rangement de la raideur elementaire dans la matrice globale*/
 					/*et Calcul des bornes pour chaque ligne de la matrice de raideur globale*/
