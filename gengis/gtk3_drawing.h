@@ -26,6 +26,7 @@ void ClearDrawArea(void);
 void DrawLine(int x1, int y1, int x2, int y2);
 void DrawPixel(int x, int y);
 void DrawText(char *text, int x, int y);
+void DrawTextSized(char *text, int x, int y, double size);
 void DrawFilledBox(int x, int y, int width, int height);
 void DrawBox(int x, int y, int width, int height);
 
