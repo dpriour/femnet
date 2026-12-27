@@ -2258,11 +2258,15 @@ if (Structure.version == 2)
 				itmp = fscanf(fic,"%lf",&TypeNoeud[node_type].foil3_cd);
 				itmp = fscanf(fic,"%lf",&TypeNoeud[node_type].foil3_cl);
 				itmp = fscanf(fic,"%lf",&TypeNoeud[node_type].foil3_cz);
-				printf("foil3\n");
-				printf("TypeNoeud[%d].foil3_surface %lf (m²)\n",node_type,TypeNoeud[node_type].foil3_surface);
-				printf("TypeNoeud[%d].foil3_cd %lf ",node_type,TypeNoeud[node_type].foil3_cd);
-				printf("TypeNoeud[%d].foil3_cl %lf ",node_type,TypeNoeud[node_type].foil3_cl);
-				printf("TypeNoeud[%d].foil3_cz %lf\n",node_type,TypeNoeud[node_type].foil3_cz);
+				printf("foil3 ");
+				printf("TypeNoeud %d surface %lf (m²) ",node_type,TypeNoeud[node_type].foil3_surface);
+				printf("cd %lf ",TypeNoeud[node_type].foil3_cd);
+				printf("cl %lf ",TypeNoeud[node_type].foil3_cl);
+				printf("cz %lf\n",TypeNoeud[node_type].foil3_cz);
+				if ((TypeNoeud[node_type].fextx != 0.0) || (TypeNoeud[node_type].fexty != 0.0) || (TypeNoeud[node_type].fextz != 0.0))
+					{
+					printf("WARNING External forces X,Y,Z (N) of node type %d are not = 0.0, they are = %lf N, %lf N, %lf N\n",node_type,TypeNoeud[node_type].fextx,TypeNoeud[node_type].fexty,TypeNoeud[node_type].fextz);
+					}
 				}
 			if (strcmp(chaine,"foil2") == 0)
 				{
