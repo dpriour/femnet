@@ -68,6 +68,7 @@ void DrawFilledPolygon(XPoint *points,int n);
 void DrawFilledBox(int x,int y,int width,int height);
 void DrawBox(int x,int y,int width,int height);
 void DrawText(char *text,int x,int y);
+void SetDrawTextSize(double size);
 void DrawArc(int x,int y,int width,int height,int angle1,int angle2);
 void DrawFilledArc(int x,int y,int width,int height,int angle1,int angle2);
 void ClearDrawArea(void);
